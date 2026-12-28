@@ -38,6 +38,6 @@ test('carries the license texts of saxes and xmlchars', () => {
   expect(notices).toContain('Permission is hereby granted');
 });
 
-test('the README shows what --help says', () => {
-  expect(read('../../README.md')).toContain(`\n\`\`\`text\n${HELP}\`\`\`\n`);
+test('the command reference shows what --help says', () => {
+  expect(read('../../docs/cli.md')).toContain(`\n\`\`\`text\n${HELP}\`\`\`\n`);
 });

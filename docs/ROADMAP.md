@@ -13,7 +13,7 @@ What is not in v0.1.0. Nothing here is promised or dated. The limits of the curr
 
 ## Ideas that need a decision first
 
-**Keep the results of attempt 1 in the Actions cache.** "Re-run all jobs" removes what the first attempt uploaded, so a test that failed and then passed on one commit is not found. A cache entry would survive the re-run. Before anything is built: can a cache entry be trusted like an artifact? History is only taken from runs that GitHub says are trusted ([design 8.3](designs/detection-model.md#83-reading)). A cache entry names no run, and a pull request can write entries of its own branch. It would have to be read only as evidence of the same run, never as history, or not at all.
+**Keep the results of attempt 1 in the Actions cache.** "Re-run all jobs" removes what the first attempt uploaded, so a test that failed and then passed on one commit is not found. A cache entry would survive the re-run. Before anything is built: can a cache entry be trusted like an artifact? History is only taken from runs that GitHub says are trusted ([design 8.3](designs/detection-model.md#83-which-histories-are-read)). A cache entry names no run, and a pull request can write entries of its own branch. It would have to be read only as evidence of the same run, never as history, or not at all.
 
 ## Shortcuts in the code
 

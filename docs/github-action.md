@@ -94,7 +94,7 @@ The page needs no network. Its policy lets no other script run.
 
 ## Quarantine
 
-`gate` reads `.flakeverdict/quarantine.json` from a commit that a pull request can't edit: its base commit. On a push to the default branch it reads the pushed commit itself, so a direct push can quarantine its own failure. On a push to another branch it reads the newest commit of the default branch. Entries are added with the [command line](../README.md#known-flaky-tests), and count once they are merged.
+`gate` reads `.flakeverdict/quarantine.json` from a commit that a pull request can't edit: its base commit. On a push to the default branch it reads the pushed commit itself, so a direct push can quarantine its own failure. On a push to another branch it reads the newest commit of the default branch. Entries are added with the [command line](cli.md#known-flaky-tests), and count once they are merged.
 
 * The test step needs `continue-on-error: true` and an `id`, and the `gate` step decides how the job ends. **Never use `continue-on-error` without the gate step:** failed tests would pass.
 * Put the `gate` step before the step that reports.
