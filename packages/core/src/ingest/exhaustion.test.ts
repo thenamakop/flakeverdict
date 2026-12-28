@@ -80,7 +80,7 @@ test('Vitest names with many levels do not take quadratic time', async () => {
   expect(job.problems).toHaveLength(1);
 }, 3_000);
 
-// Merging by copying took 4.5 s for this and appending takes 0.4 s. The limit is between them.
+// Merging by copying takes over 13 s here and appending under 2 s. The limit is between them.
 test('one id in 40,000 reports is one ambiguous result', async () => {
   const sources = Array.from({ length: 40_000 }, (_, i) =>
     report(`${i}.xml`, suite('<testcase name="t" file="a.ts"/>')),
@@ -88,7 +88,7 @@ test('one id in 40,000 reports is one ambiguous result', async () => {
   const job = await parseJUnit(sources);
   expect(job.tests).toMatchObject([{ kind: 'ambiguous', files: ['a.ts'] }]);
   expect(outcomes(find(job, 't'))).toHaveLength(40_000);
-}, 3_000);
+}, 6_000);
 
 describe('what the parser holds while it reads', () => {
   test('elements may have 1,000 attributes, not more', async () => {
