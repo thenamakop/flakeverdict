@@ -689,12 +689,12 @@ th[aria-sort=descending] button::after{content:" \\2193"}
 table.runs{font-size:12px;margin:4px 0}
 @media (max-width:1099px){
 body{padding:12px}
-table.tests,table.tests tbody,table.tests tr,table.tests td{display:block;width:auto}
+table.tests,table.tests>tbody,table.tests>tbody>tr,table.tests>tbody>tr>td{display:block;width:auto}
 table.tests thead tr{display:flex;flex-wrap:wrap;gap:0 16px}
-table.tests th:last-child{display:none}
+table.tests>thead>tr>th:last-child{display:none}
 table.tests thead tr::before{content:"Sort by"}
-table.tests td{border:0;padding:2px 0}
-table.tests tr{border-bottom:1px solid var(--line);padding:6px 0}
+table.tests>tbody>tr>td{border:0;padding:2px 0}
+table.tests>tbody>tr{border-bottom:1px solid var(--line);padding:6px 0}
 .history{width:auto}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

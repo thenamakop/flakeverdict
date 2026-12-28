@@ -10,6 +10,7 @@ import type { Shown } from './content.js';
 import { BANNER, renderHtml } from './html.js';
 import { PAGE_SCRIPT } from './page.generated.js';
 import type { PageData } from './page.js';
+import { STYLE } from './style.js';
 
 const HOSTILE = [
   '</script><script>alert(1)</script>',
@@ -323,4 +324,12 @@ test('a closing note stands apart from the notes about this run', () => {
   const data = dataOf(renderHtml(shownOf(flaky(['a'])), { closing: ['size'] }, ['this run']));
   expect(data.notes).toEqual(['this run']);
   expect(data.closing).toEqual(['size']);
+});
+
+// The table of a test's runs sits in a cell of the table of tests, and keeps its columns.
+test('the rules for a narrow screen stop at the rows and cells of the table of tests', () => {
+  const narrow = STYLE.split('@media (max-width:1099px){')[1]?.split('@media')[0] ?? '';
+  const selectors = narrow.split('}').flatMap((rule) => (rule.split('{')[0] ?? '').split(','));
+  const reaching = selectors.filter((s) => /^table\.tests .*\b(tbody|tr|th|td)\b/.test(s.trim()));
+  expect(reaching.filter((s) => !s.includes('thead tr'))).toEqual([]);
 });
