@@ -1,7 +1,7 @@
 // The answer to "is this my change?" for each failure of the current run (design 4.7).
 import type { History } from '../history/format.js';
 import { type Alias, mergeHistories, recordOnly } from '../history/merge.js';
-import { isFailure, type NewRecord, type RunRecord } from '../history/record.js';
+import { allIterations, isFailure, type NewRecord, type RunRecord } from '../history/record.js';
 import { compare } from '../ingest/normalize.js';
 import { type StoredFingerprint, sameFailure } from './fingerprint.js';
 import { type MassFailure, massFailures } from './mass.js';
@@ -41,7 +41,7 @@ export interface VerdictOptions {
   pullRequest?: boolean;
 }
 
-const runs = (n: number): string => `${n} ${n === 1 ? 'run' : 'runs'}`;
+const counted = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /** `seen`: the latest failure on the branch is the same one. The verdict stays, not the words. */
 function textOf(
@@ -88,6 +88,7 @@ export function verdicts(
     ...current.map((r) => recordOnly(r, history.generation)),
   ]);
   const observed = observe(all, aliases);
+  const unit = allIterations(observed.records) ? 'iteration' : 'run';
   const mass = massFailures(observed, settings);
   // The run being judged is not part of what it is judged against.
   const before = statuses(
@@ -161,7 +162,7 @@ export function verdicts(
     const facts: string[] = [];
     if (verdict === 'transient-mass-failure') {
       const most = Math.max(...failed.map((s) => together.get(s.at)?.togetherRuns ?? 1));
-      facts.push(`these tests failed together in ${runs(most)}`);
+      facts.push(`these tests failed together in ${counted(most, unit)}`);
     }
     if (known && verdict === 'new') {
       if (known.status === 'broken' && !lastMatches) {
@@ -185,7 +186,7 @@ export function verdicts(
     if (known && known.failures > 0) {
       const same = lastMatches || flakyMatches ? ', same failure fingerprint' : '';
       const total = known.passes + known.failures;
-      facts.push(`failed ${known.failures} of ${runs(total)} on ${branch}${same}`);
+      facts.push(`failed ${known.failures} of ${counted(total, unit)} on ${branch}${same}`);
     }
     result.verdicts.push({
       id,

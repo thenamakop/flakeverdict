@@ -2,7 +2,7 @@
 // gives the same report: nothing here reads a clock, a file or a random value.
 import type { History } from '../history/format.js';
 import type { Alias } from '../history/merge.js';
-import { isFailure, type NewRecord, type RunRecord } from '../history/record.js';
+import { allIterations, isFailure, type NewRecord, type RunRecord } from '../history/record.js';
 import { compare } from '../ingest/normalize.js';
 import type { Report, ReportRun, ReportTest } from '../report/model.js';
 import { type Cluster, clusters } from './clusters.js';
@@ -228,6 +228,7 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
     window: {
       records: window.length,
       runs: new Set(window.map((r) => r.key.runId)).size,
+      ...(allIterations(window) ? { iterations: window.length } : {}),
       oldRuns: history.oldRuns,
       from: window[0]?.startedAt ?? null,
       to: window.at(-1)?.startedAt ?? null,

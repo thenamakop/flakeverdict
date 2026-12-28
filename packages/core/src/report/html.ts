@@ -64,6 +64,7 @@ function partOf(shown: Shown, messages: boolean, maxRuns: number): PagePart {
       startedAt: brief(run.startedAt, 40),
       commit: run.commit === null ? null : brief(run.commit, 12),
     })),
+    unit: report.window.iterations ? 'iteration' : 'run',
     sections: [],
     tests: [],
     empty: report.window.records === 0 ? NO_HISTORY : null,
@@ -98,7 +99,7 @@ function partOf(shown: Shown, messages: boolean, maxRuns: number): PagePart {
     out.sections.push({ title, items, ...(fold === undefined ? {} : { fold }) });
   }
   const older = report.runs.length - out.runs.length;
-  if (older > 0) out.head.push(`${older.toLocaleString('en-US')} older runs are not drawn`);
+  if (older > 0) out.head.push(`${older.toLocaleString('en-US')} older ${out.unit}s are not drawn`);
   return out;
 }
 

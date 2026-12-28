@@ -41,6 +41,8 @@ export interface PagePart {
   about: string;
   head: string[];
   runs: PageRun[];
+  /** What a column of the timeline is. */
+  unit: 'run' | 'iteration';
   sections: PageSection[];
   tests: PageTest[];
   /** Said in place of the table when there is nothing to draw it from. */
@@ -154,11 +156,11 @@ export function page(): void {
     return element;
   }
 
-  function drawing(test: PageTest): HTMLElement {
+  function drawing(test: PageTest, unit: PagePart['unit']): HTMLElement {
     const box = make('div', undefined, 'strip');
     const { shown, width, paths } = strip(test.timeline, room);
     const counted = (kinds: string) => [...test.timeline].filter((c) => kinds.includes(c)).length;
-    const label = `${test.timeline.length} runs: ${counted('p')} passed, ${counted('fbx')} with a failure`;
+    const label = `${test.timeline.length} ${unit}s: ${counted('p')} passed, ${counted('fbx')} with a failure`;
     const svg = document.createElementNS(SVG, 'svg');
     svg.setAttribute('width', String(width));
     svg.setAttribute('height', '18');
@@ -172,22 +174,25 @@ export function page(): void {
     }
     box.append(svg);
     if (shown < test.timeline.length) {
-      box.append(make('span', `newest ${shown} of ${test.timeline.length} runs`, 'quiet'));
+      box.append(make('span', `newest ${shown} of ${test.timeline.length} ${unit}s`, 'quiet'));
     }
     return box;
   }
 
   /** Every run of one test, newest first. Built when it is opened, and kept open in `opened`. */
-  function history(test: PageTest, runs: PageRun[], opened: Set<PageTest>): HTMLElement {
+  function history(test: PageTest, part: PagePart, opened: Set<PageTest>): HTMLElement {
+    const { runs, unit } = part;
+    // The columns of the run id and the run attempt: for `rerun`, one call and its iterations.
+    const ids = unit === 'run' ? ['Run', 'Attempt'] : ['Call', 'Iteration'];
     const details = make('details');
-    details.append(make('summary', 'Every run'));
+    details.append(make('summary', `Every ${unit}`));
     let built = false;
     const build = () => {
       if (built) return;
       built = true;
       const table = make('table', undefined, 'runs');
       const head = make('tr');
-      for (const title of ['Run', 'Attempt', 'Started', 'Commit', 'Result']) {
+      for (const title of [...ids, 'Started', 'Commit', 'Result']) {
         const cell = make('th', title);
         cell.setAttribute('scope', 'col');
         head.append(cell);
@@ -220,15 +225,15 @@ export function page(): void {
     return details;
   }
 
-  function row(test: PageTest, runs: PageRun[], opened: Set<PageTest>): HTMLElement {
+  function row(test: PageTest, part: PagePart, opened: Set<PageTest>): HTMLElement {
     const name = make('td', undefined, 'test');
     name.append(
       make('div', test.name, 'name'),
       dated(make('div', undefined, 'quiet'), test.detail),
-      history(test, runs, opened),
+      history(test, part, opened),
     );
     const timeline = make('td', undefined, 'history');
-    timeline.append(drawing(test));
+    timeline.append(drawing(test, part.unit));
     const line = make('tr');
     line.append(
       make('td', test.status, `status ${test.status.replace(' ', '-')}`),
@@ -298,7 +303,7 @@ export function page(): void {
         const sorted = choice.descending ? 'descending' : 'ascending';
         cell.setAttribute('aria-sort', choice.sort === key ? sorted : 'none');
       }
-      body.replaceChildren(...found.slice(0, limit).map((test) => row(test, part.runs, opened)));
+      body.replaceChildren(...found.slice(0, limit).map((test) => row(test, part, opened)));
       more.hidden = found.length <= limit;
       all.hidden = found.length <= limit;
     }

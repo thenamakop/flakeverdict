@@ -78,6 +78,8 @@ export interface Report {
   window: {
     records: number;
     runs: number;
+    /** Set when every record of the window is one iteration of `rerun`. */
+    iterations?: number;
     oldRuns: number;
     from: string | null;
     to: string | null;

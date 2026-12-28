@@ -1,5 +1,5 @@
 // Many tests failing together in one record (design 4.3), and groups that keep doing so (7.5).
-import { isFailure, type RunRecord } from '../history/record.js';
+import { isFailure, isIteration, type RunRecord } from '../history/record.js';
 import { compare } from '../ingest/normalize.js';
 import type { Observed, Seen } from './observe.js';
 import type { Settings } from './settings.js';
@@ -110,7 +110,7 @@ export function massFailures(observed: Observed, settings: Settings): MassFailur
     const total = ran[at] as number;
     // Inside one `rerun` call the runs are planned repeats on one machine.
     // A record of `analyze` is its own run, and its run id is its record id (design 2.4).
-    const planned = record.source === 'local' && record.key.runId !== record.recordId;
+    const planned = isIteration(record);
     const mass =
       !planned &&
       ids.length >= settings.massMinFailures &&

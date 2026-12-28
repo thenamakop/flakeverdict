@@ -52,6 +52,21 @@ export interface RunRecord {
   tests: { kind: 'reported'; testList: string; rows: Row[] } | { kind: 'none'; reason: NoResults };
 }
 
+/**
+ * One execution of the test command by `rerun`. A local record of `analyze` is a run of its own,
+ * and its run id is its record id (design 2.4).
+ */
+export const isIteration = ({
+  source,
+  key,
+  recordId,
+}: Pick<RunRecord, 'source' | 'key' | 'recordId'>): boolean =>
+  source === 'local' && key.runId !== recordId;
+
+/** Every record is an iteration, so what a report counts are iterations and not runs. */
+export const allIterations = (records: readonly RunRecord[]): boolean =>
+  records.length > 0 && records.every(isIteration);
+
 export type RunInfo = Omit<
   RunRecord,
   'v' | 'testTimeMs' | 'runProblems' | 'idRules' | 'fingerprintRules' | 'tests'

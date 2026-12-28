@@ -111,6 +111,9 @@ export function testName(id: string): Name {
 const count = (n: number, one: string, many = `${one}s`): string =>
   `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 const percent = (share: number): string => `${(share * 100).toFixed(1)}%`;
+/** What the window holds: runs, or the iterations of `rerun` (glossary). */
+const unitOf = ({ window }: Report): 'run' | 'iteration' =>
+  window.iterations ? 'iteration' : 'run';
 const outside = (name: string): Name => ({ name });
 
 /** The first tests of a group or a cluster, and how many are left out. */
@@ -120,9 +123,10 @@ function names(ids: readonly string[]): Span[][] {
 }
 
 /** The failure rate, or only the counts when a long streak suggests a real bug (design 5.3). */
-function rate(test: ReportTest, confidence: number): string {
+function rate(test: ReportTest, report: Report): string {
+  const { confidence } = report.settings;
   const runs = test.passes + test.failures;
-  const failed = `failed ${test.failures} of ${count(runs, 'run')}`;
+  const failed = `failed ${test.failures} of ${count(runs, unitOf(report))}`;
   if (test.longestStreak >= 3) return `${failed}, ${test.longestStreak} of them in a row`;
   const claim = failureRate(test.failures, runs, confidence);
   if (claim.kind !== 'range') return failed;
@@ -135,10 +139,10 @@ function perWeek(minutes: number): string {
   return shown === 0 ? 'under 0.1 min per week' : `about ${shown} min per week`;
 }
 
-function cost(test: ReportTest, environment: string): string[] {
+function cost(test: ReportTest, environment: string, unit: string): string[] {
   const { impact } = test;
   if (!impact) return [];
-  const lost = count(impact.lostRuns, 'lost run');
+  const lost = count(impact.lostRuns, `lost ${unit}`);
   const time =
     impact.minutesPerWeek === null
       ? `cost unknown (${lost})`
@@ -153,7 +157,7 @@ function cost(test: ReportTest, environment: string): string[] {
 }
 
 function testDetail(test: ReportTest, report: Report): Span[] {
-  const { confidence } = report.settings;
+  const unit = unitOf(report);
   const facts: Span[] = [];
   if (test.status === 'broken') {
     facts.push(`${count(test.failuresInARow, 'failure')} in a row`);
@@ -162,7 +166,7 @@ function testDetail(test: ReportTest, report: Report): Span[] {
       `${count(test.passesInARow, 'pass', 'passes')} in a row so far, ${test.passesInARow + test.runsNeeded} needed`,
     );
   } else {
-    facts.push(rate(test, confidence));
+    facts.push(rate(test, report));
   }
   if (test.evidence) {
     // From the history file, so it is outside text like any name.
@@ -180,10 +184,10 @@ function testDetail(test: ReportTest, report: Report): Span[] {
   if (test.older && test.older.failed > 0) {
     const runs = test.older.passed + test.older.failed;
     facts.push(
-      `before this window: failed ${test.older.failed} of ${count(runs, 'run')} since ${test.older.since}`,
+      `before this window: failed ${test.older.failed} of ${count(runs, unit)} since ${test.older.since}`,
     );
   }
-  facts.push(...cost(test, report.jobKey.environment));
+  facts.push(...cost(test, report.jobKey.environment, unit));
   // "passed and failed on " is one fact with the commit that follows it.
   const spans: Span[] = facts.flatMap((fact, i) => {
     const before = facts[i - 1];
@@ -196,7 +200,7 @@ function testDetail(test: ReportTest, report: Report): Span[] {
     spans.push(
       '; also fails together with ',
       testName(partner.id),
-      ` (${count(partner.runs, 'run')})`,
+      ` (${count(partner.runs, unit)})`,
     );
   }
   const others = test.alsoFailsWith.length - 3;
@@ -207,8 +211,10 @@ function testDetail(test: ReportTest, report: Report): Span[] {
 /** The button that opens a folded list of failures. */
 export const showAll = (n: number): string => `Show all ${count(n, 'failure')}`;
 
-function answerOf({ counts, window }: Report): Content['answer'] {
+function answerOf(report: Report): Content['answer'] {
+  const { counts, window } = report;
   if (window.records === 0) return null;
+  const unit = unitOf(report);
   const lead = (['broken', 'flaky', 'suspect'] as const)
     .filter((status) => counts.byStatus[status] > 0)
     .map((status) => ({
@@ -216,29 +222,33 @@ function answerOf({ counts, window }: Report): Content['answer'] {
       status,
     }));
   const none = {
-    text: `no broken, flaky or suspect tests in ${count(window.runs, 'run')}`,
+    text: `no broken, flaky or suspect tests in ${count(window.iterations ?? window.runs, unit)}`,
     status: '',
   };
   const { stable, 'insufficient data': few } = counts.byStatus;
   const rest = [
-    ...(few > 0 ? [`${count(few, 'test')} without enough runs yet`] : []),
+    ...(few > 0 ? [`${count(few, 'test')} without enough ${unit}s yet`] : []),
     ...(stable > 0 ? [`${stable.toLocaleString('en-US')} stable`] : []),
     `${count(counts.tests, 'test')} in all`,
   ];
   return { lead: lead.length > 0 ? lead : [none], rest: rest.join(', ') };
 }
 
-function aboutOf({ jobKey, window, runs }: Report): Span[] {
+function aboutOf(report: Report): Span[] {
+  const { jobKey, window, runs } = report;
   const { workflow, job, environment } = jobKey;
   const first = runs[0]?.startedAt.slice(0, 10);
   const last = runs.at(-1)?.startedAt.slice(0, 10);
-  const older = window.oldRuns > 0 ? ` and ${count(window.oldRuns, 'older run')}` : '';
+  const older =
+    window.oldRuns > 0 ? ` and ${count(window.oldRuns, `older ${unitOf(report)}`)}` : '';
   return [
     ...(workflow === null ? [] : ['workflow ', outside(workflow), ', ']),
     ...(job === null ? [] : ['job ', outside(job), ', ']),
     'environment ',
     outside(environment),
-    window.records === 0 ? ', no history yet' : `, ${count(window.runs, 'run')}${older}`,
+    window.records === 0
+      ? ', no history yet'
+      : `, ${count(window.iterations ?? window.runs, unitOf(report))}${older}`,
     ...(first ? [', ', outside(first)] : []),
     ...(first && last && last !== first ? [' to ', outside(last)] : []),
   ];
@@ -247,6 +257,7 @@ function aboutOf({ jobKey, window, runs }: Report): Span[] {
 export function content(shown: Shown): Content {
   const { report, messages, problems = [] } = shown;
   const { window, counts, jobKey } = report;
+  const unit = unitOf(report);
   const message = (id: string): { message?: string } => {
     const found = messages?.get(id);
     return found ? { message: found } : {};
@@ -259,7 +270,7 @@ export function content(shown: Shown): Content {
     [
       window.records === 0
         ? 'no history yet'
-        : `history: ${count(window.runs, 'run')}${window.oldRuns > 0 ? ` and ${count(window.oldRuns, 'older run')}` : ''}`,
+        : `history: ${count(window.iterations ?? window.runs, unit)}${window.oldRuns > 0 ? ` and ${count(window.oldRuns, `older ${unit}`)}` : ''}`,
       ', environment ',
       outside(jobKey.environment),
     ],
@@ -273,7 +284,7 @@ export function content(shown: Shown): Content {
   const history: Span[] | undefined =
     window.records > 0
       ? [
-          `in history: ${count(counts.noFailureSeen, 'test')} with no failures seen; ${counts.noFailureSeenStable.toLocaleString('en-US')} of them with enough runs to call stable`,
+          `in history: ${count(counts.noFailureSeen, 'test')} with no failures seen; ${counts.noFailureSeenStable.toLocaleString('en-US')} of them with enough ${unit}s to call stable`,
         ]
       : undefined;
   if (history) head.push(history);
@@ -371,7 +382,7 @@ export function content(shown: Shown): Content {
     title: 'Tests that tend to fail together and may share a cause',
     items: report.clusters.map((c) => ({
       spans: [
-        `${c.tests.length} tests, cohesion ${c.cohesion.toFixed(2)}, ${count(c.runs, 'run')}`,
+        `${c.tests.length} tests, cohesion ${c.cohesion.toFixed(2)}, ${count(c.runs, unit)}`,
         ...(c.minutesPerWeek === null ? [] : [`, ${perWeek(c.minutesPerWeek)}`]),
       ],
       details: names(c.tests),
