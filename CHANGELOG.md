@@ -2,7 +2,7 @@
 
 All notable changes to this project are written down here. The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version numbers follow [Semantic Versioning](https://semver.org/). Before 1.0.0, a minor version may change behaviour.
 
-## [0.1.0]
+## [0.1.0] - 2026-12-28
 
 The first version.
 
