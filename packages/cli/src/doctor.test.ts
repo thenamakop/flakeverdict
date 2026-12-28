@@ -1,6 +1,7 @@
 // `flakeverdict doctor`, through the built bundle (ticket 28).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { cli, folder, REPORTS, write } from './testing.js';
 
@@ -155,4 +156,15 @@ test('keeps outside text harmless', () => {
   write(cwd, { 'r.xml': xml('a') });
   const { stdout } = cli(['doctor', 'r.xml', '\n::error::x', '--format', 'md'], { cwd });
   expect(stdout).not.toMatch(/^::error::/m);
+});
+
+test('counts the repeats of rerun as iterations', () => {
+  const cwd = folder();
+  const seeded = fileURLToPath(new URL('../test/e2e-fixtures/seeded.mjs', import.meta.url));
+  const command = `node "${seeded.replaceAll('\\', '/')}" "{runDir}/r.xml" {runIndex} a=pass`;
+  const args = ['rerun', '--cmd', command, '--junit', '{runDir}/r.xml', '--max-runs', '3'];
+  cli(args, { cwd });
+  const { stdout } = cli(['doctor', '--history', '.flakeverdict/rerun-history.jsonl'], { cwd });
+  expect(stdout).toContain(': 3 iterations of ');
+  expect(stdout).toContain('history holds 3 of the 149 iterations');
 });

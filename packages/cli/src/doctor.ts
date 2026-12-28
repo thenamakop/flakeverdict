@@ -184,16 +184,24 @@ export async function doctorCommand(args: string[]): Promise<number> {
       continue;
     }
     histories.push(history);
-    const runs = new Set(history.records.map((record) => record.key.runId)).size;
-    lines.push([{ name: path }, `: ${runs} runs of `, { name: jobName(history) }]);
+    const report = analyze(history, { aliases: config.aliases, settings });
+    // Each repeat of `rerun` counts for a status, so it counts here too.
+    const { iterations } = report.window;
+    const runs = iterations ?? report.window.runs;
+    const unit = iterations ? 'iteration' : 'run';
+    lines.push([
+      { name: path },
+      `: ${runs} ${unit}${runs === 1 ? '' : 's'} of `,
+      { name: jobName(history) },
+    ]);
     if (runs < needed) {
       lines.push([
         history.cutoff === null
-          ? `history holds ${runs} of the ${needed} runs that "stable" needs`
-          : `history holds ${runs} of the ${needed} runs that "stable" needs because of the size limit; raise history-max-size`,
+          ? `history holds ${runs} of the ${needed} ${unit}s that "stable" needs`
+          : `history holds ${runs} of the ${needed} ${unit}s that "stable" needs because of the size limit; raise history-max-size`,
       ]);
     }
-    unstable.push(...analyze(history, { aliases: config.aliases, settings }).unstableNames);
+    unstable.push(...report.unstableNames);
   }
   const moved = renamed(histories);
   if (moved) lines.push(moved);

@@ -24,7 +24,7 @@ import {
   UsageError,
 } from '@flakeverdict/node';
 import { COMMON, DIALECTS, FORMATS, numberOf, oneOf } from './common.js';
-import { asText, emit, emitJson, inMarkdown, inTerminal, note } from './output.js';
+import { afterCommand, asText, emit, emitJson, inMarkdown, inTerminal, note } from './output.js';
 import { commandLine, couldNotStart, onStop, type Running, run } from './run.js';
 
 const OPTIONS = {
@@ -76,6 +76,7 @@ async function runTests(command: string): Promise<Ran | 'not-started' | 'stopped
   try {
     running = run(command, { output: 'inherit' });
     const finished = await running.done;
+    afterCommand();
     if (stopping.stopped()) return 'stopped';
     if (couldNotStart(command, finished)) {
       note(

@@ -82,13 +82,14 @@ export function verdicts(
   const { settings, aliases = [], branch = 'the default branch', pullRequest = false } = options;
   const runIds = new Set(current.map(({ record }) => record.key.runId));
   const own = (record: RunRecord) => runIds.has(record.key.runId);
+  // The counts are of what is judged against, so the word for them is too.
+  const unit = allIterations(history.records.filter((r) => !own(r))) ? 'iteration' : 'run';
   // A run that the history has already passed by (design 8.5) is still judged, so no cutoff.
   const all = mergeHistories([
     { ...history, cutoff: null },
     ...current.map((r) => recordOnly(r, history.generation)),
   ]);
   const observed = observe(all, aliases);
-  const unit = allIterations(observed.records) ? 'iteration' : 'run';
   const mass = massFailures(observed, settings);
   // The run being judged is not part of what it is judged against.
   const before = statuses(

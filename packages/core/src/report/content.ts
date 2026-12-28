@@ -114,6 +114,9 @@ const percent = (share: number): string => `${(share * 100).toFixed(1)}%`;
 /** What the window holds: runs, or the iterations of `rerun` (glossary). */
 const unitOf = ({ window }: Report): 'run' | 'iteration' =>
   window.iterations ? 'iteration' : 'run';
+/** Compaction counts whole runs, and for `rerun` a whole call is one. */
+const olderUnit = ({ window }: Report): string =>
+  window.iterations ? 'older rerun call' : 'older run';
 const outside = (name: string): Name => ({ name });
 
 /** The first tests of a group or a cluster, and how many are left out. */
@@ -239,8 +242,7 @@ function aboutOf(report: Report): Span[] {
   const { workflow, job, environment } = jobKey;
   const first = runs[0]?.startedAt.slice(0, 10);
   const last = runs.at(-1)?.startedAt.slice(0, 10);
-  const older =
-    window.oldRuns > 0 ? ` and ${count(window.oldRuns, `older ${unitOf(report)}`)}` : '';
+  const older = window.oldRuns > 0 ? ` and ${count(window.oldRuns, olderUnit(report))}` : '';
   return [
     ...(workflow === null ? [] : ['workflow ', outside(workflow), ', ']),
     ...(job === null ? [] : ['job ', outside(job), ', ']),
@@ -270,7 +272,7 @@ export function content(shown: Shown): Content {
     [
       window.records === 0
         ? 'no history yet'
-        : `history: ${count(window.iterations ?? window.runs, unit)}${window.oldRuns > 0 ? ` and ${count(window.oldRuns, `older ${unit}`)}` : ''}`,
+        : `history: ${count(window.iterations ?? window.runs, unit)}${window.oldRuns > 0 ? ` and ${count(window.oldRuns, olderUnit(report))}` : ''}`,
       ', environment ',
       outside(jobKey.environment),
     ],
@@ -344,6 +346,8 @@ export function content(shown: Shown): Content {
     })),
   };
 
+  // Stored records hold how many problems a run had, and not which. A report job has no more.
+  const unnamed = shown.problems ? 0 : report.runProblems.reduce((sum, p) => sum + p.count, 0);
   const runProblems: Section = {
     title: 'Run problems',
     items: [
@@ -353,6 +357,7 @@ export function content(shown: Shown): Content {
         inComment: [p.suite ? outside(p.suite) : 'a problem outside any test'],
         ...(p.message ? { message: p.message } : {}),
       })),
+      ...(unnamed ? [{ spans: [`${count(unnamed, 'problem')} outside any test`] }] : []),
       ...report.runProblems
         .filter((p) => p.noResults !== null)
         .map((p) => ({ spans: [`no results to record: ${p.noResults}`] })),
@@ -421,7 +426,12 @@ export function content(shown: Shown): Content {
       return {
         spans: [
           testName(id),
-          found ? `: ${count(found.results, 'result')} in this run` : ': in an earlier run',
+          // A report job has a current run and no list: it can't say which run it was.
+          found
+            ? `: ${count(found.results, 'result')} in this run`
+            : shown.run && !shown.ambiguous
+              ? ''
+              : ': in an earlier run',
         ],
         details: (found?.files ?? []).map((file): Span[] => ['in ', outside(file)]),
       };

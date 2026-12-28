@@ -326,3 +326,23 @@ test('one entry that is not a test is named in the singular', () => {
   expect(said(1)).toContain('1 entry that is not a test');
   expect(said(2)).toContain('2 entries that are not tests');
 });
+
+// A report job reads stored records. They hold how many problems there were, and not which.
+describe('what a report job knows of the current run', () => {
+  const problem = { runId: '1', runAttempt: 1, shard: null, count: 2, noResults: null };
+  const run = { tests: 1, failed: 0, skipped: 0 };
+
+  test('problems outside any test are counted where they can not be named', () => {
+    const report = { ...flaky(), runProblems: [problem, { ...problem, runId: '2', count: 1 }] };
+    expect(renderTerminal({ report, run })).toContain('3 problems outside any test');
+    const named = renderTerminal({ report, run, problems: [] });
+    expect(named).not.toContain('outside any test');
+  });
+
+  test('a result that shares an id is not said to be of an earlier run', () => {
+    const report = { ...flaky(), ambiguous: [id('t')] };
+    expect(renderTerminal({ report, run })).not.toContain('in an earlier run');
+    expect(renderTerminal({ report })).toContain('in an earlier run');
+    expect(renderTerminal({ report, run, ambiguous: new Map() })).toContain('in an earlier run');
+  });
+});

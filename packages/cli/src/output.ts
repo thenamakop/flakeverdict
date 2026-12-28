@@ -14,6 +14,14 @@ const redirectedToFile = (fd: number): boolean => {
   }
 };
 
+/** The streams on which the user's own command may have left a line unfinished. */
+const unfinished = new Set<NodeJS.WriteStream>();
+
+/** Call this after a command wrote to the log itself. */
+export function afterCommand(): void {
+  unfinished.add(process.stdout).add(process.stderr);
+}
+
 /** A file is not read for commands, and must hold nothing but the output itself. */
 function write(stream: NodeJS.WriteStream & { fd: number }, text: string): void {
   if (process.env.GITHUB_ACTIONS !== 'true' || redirectedToFile(stream.fd)) {
@@ -21,7 +29,9 @@ function write(stream: NodeJS.WriteStream & { fd: number }, text: string): void 
     return;
   }
   const token = randomUUID();
-  stream.write(`::stop-commands::${token}\n${text}::${token}::\n`);
+  // A command is read only at the start of a line.
+  const start = unfinished.delete(stream) ? '\n' : '';
+  stream.write(`${start}::stop-commands::${token}\n${text}::${token}::\n`);
 }
 
 export const print = (text: string): void => write(process.stdout, text);

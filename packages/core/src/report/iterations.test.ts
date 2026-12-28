@@ -85,3 +85,21 @@ test('a mix of both reads as runs', () => {
   expect(text).toContain('history: 2 runs');
   expect(text).not.toContain('iteration');
 });
+
+// Compaction keeps totals per call of `rerun`, so what is older than the window is counted in calls.
+test('what was compacted away is counted in calls', () => {
+  const { report } = reported(calls('a'));
+  expect(
+    renderTerminal({ report: { ...report, window: { ...report.window, oldRuns: 3 } } }),
+  ).toContain('history: 20 iterations and 3 older rerun calls');
+});
+
+test('a report file judged against a history of rerun counts its iterations', () => {
+  const history = mergeHistories(
+    calls('a').map((record) => recordOnly(record, 1)) as [History, ...History[]],
+  );
+  const record = analyzed(1);
+  record.record.tests = { ...record.record.tests, rows: [failed] } as typeof record.record.tests;
+  const report = analyze(history, { current: [record] });
+  expect(report.failures[0]?.facts.join('; ')).toContain('failed 5 of 20 iterations');
+});

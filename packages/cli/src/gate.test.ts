@@ -239,6 +239,17 @@ describe('where quarantine comes from', () => {
     expect(stdout).toContain('--base <commit>');
   });
 
+  // The runner reads a command only at the start of a line.
+  test('on GitHub, commands are stopped on a line of its own after output with no line end', () => {
+    const { cwd, commit } = repository(quarantine(entry('a')));
+    const command = [process.execPath, '-e', "process.stdout.write('unfinished')"];
+    const { stdout } = cli(['gate', 'r.xml', '--base', commit, '--', ...command], {
+      cwd,
+      env: { GITHUB_ACTIONS: 'true' },
+    });
+    expect(stdout).toContain('unfinished\n::stop-commands::');
+  });
+
   test('on GitHub, a changed result is written to the job summary', () => {
     const { cwd, commit } = repository(quarantine(entry('a')));
     const summary = join(cwd, 'summary.md');
