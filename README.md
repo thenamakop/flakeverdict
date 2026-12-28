@@ -2,7 +2,7 @@
 
 **Find the tests that lie.** flakeverdict reads the JUnit XML your test runner already writes, tells a *flaky* test (it passes and fails on the same code) from a *broken* one, says how sure it is, and reruns a test until it is decided or a limit is reached.
 
-> Status: **pre-alpha, in active development.** Nothing is published yet. The command line works from a clone, and the [GitHub Action](#github-action) by the SHA of a commit.
+> Status: **pre-alpha, in active development.** Nothing is published yet. The command line works from a clone, and you can use the [GitHub Action](#github-action) by the SHA of a commit.
 
 It is open source, needs no server or database, and works with any test runner that can write JUnit XML:
 
@@ -11,7 +11,7 @@ It is open source, needs no server or database, and works with any test runner t
 
 ## Why
 
-A flaky test fails for reasons that have nothing to do with the change under test: a race, a timeout, shared state, the order tests ran in. Teams learn to click "re-run" and stop trusting red builds, which defeats the point of CI. Google has reported that flaky tests cause 4.56% of its test failures, and Microsoft about 5% for Windows and Dynamics ([both cited by Alshammari et al.](https://par.nsf.gov/servlets/purl/10273428)). They often fail together: in a study of 810 flaky tests in 24 Java projects, 75% belonged to a cluster of tests whose failures co-occur ([Parry et al., 2025](https://eprints.whiterose.ac.uk/id/eprint/236252/1/3756681.3756945.pdf)).
+A flaky test passes and fails on the same code, because of a race, a timeout, shared state or the order the tests ran in. Teams learn to click "re-run" and stop trusting red builds, which defeats the point of CI. Google has reported that flaky tests cause 4.56% of its test failures, and Microsoft about 5% for Windows and Dynamics ([both cited by Alshammari et al.](https://par.nsf.gov/servlets/purl/10273428)). They often fail together: in a study of 810 flaky tests in 24 Java projects, 75% belonged to a cluster of tests whose failures co-occur ([Parry et al., 2025](https://eprints.whiterose.ac.uk/id/eprint/236252/1/3756681.3756945.pdf)).
 
 ## Quickstart
 
@@ -47,12 +47,12 @@ Then rerun it with Node's own test runner, which writes the JUnit report:
 flakeverdict rerun --cmd "node --test --test-reporter=junit --test-reporter-destination=junit.xml" --junit junit.xml
 ```
 
-The call takes under a minute, and ends like this. The run on which the test first fails differs each time:
+The call takes about a minute, and ends like this. The iteration on which the test first fails differs each time:
 
 ```text
-2 tests decided, 0 undecided after 149 runs in 43 s
+2 tests decided, 0 undecided after 149 runs in 48 s
   flaky: test > loads the prices in time (6d3b24febd2c)
-    passed and failed: failed on run 7
+    passed and failed: failed on run 8
   not reproduced here: test > adds up the cart (c6822f1124b5)
     no failure in 149 runs: fails less than 2.0% of the time here, at 95% confidence
 ```
@@ -61,7 +61,7 @@ With your own tests, change `--cmd` to the command that writes a JUnit report, a
 
 ## GitHub Action
 
-The Action runs after your tests. There is no release yet. Use it by the full SHA of a commit: a branch or a tag can be moved to other code later, and the Action is given your workflow token, while a full SHA always names the same code.
+The Action runs after your tests. There is no release yet. Use it by the full SHA of a commit: a branch or a tag can be moved to other code later, and the Action is given your workflow token. A full SHA always names the same code.
 
 For one test job ([docs/examples/single-job.yml](https://github.com/thenamakop/flakeverdict/blob/master/docs/examples/single-job.yml)):
 
@@ -101,13 +101,13 @@ jobs:
           reports: junit.xml
 ```
 
-Change `main` to your default branch, because history is only read from runs of that branch, and change the test steps to yours. The nightly run matters: a test that passes one night and fails the next on the same commit is flaky.
+Change `main` to your default branch, because the Action reads history only from runs of that branch, and change the test steps to yours. The nightly run matters: a test that passes one night and fails the next on the same commit is flaky.
 
 Other setups: a [matrix with one report job](https://github.com/thenamakop/flakeverdict/blob/master/docs/examples/matrix.yml), and [quarantine with `gate`](https://github.com/thenamakop/flakeverdict/blob/master/docs/examples/gate.yml). Inputs, outputs, permissions and how history is kept: [docs/github-action.md](https://github.com/thenamakop/flakeverdict/blob/master/docs/github-action.md).
 
 ## What you see
 
-The job summary and the comment give a verdict for each failure, and list the flaky tests. These lines are cut from a real pull request comment:
+The job summary and the comment give a verdict for each failure, or say why there is none, and list the flaky tests. These lines are cut from a real pull request comment:
 
 - ` tests/shop.test.js > shop > pays `: ` flaky on this commit `
   - ` failed 2 of 6 runs on master, same failure fingerprint `
@@ -117,7 +117,7 @@ The job summary and the comment give a verdict for each failure, and list the fl
 | flaky | ` tests/shop.test.js > shop > pays ` | failed 3 of 7 runs (15.8% to 75.0%); passed and failed on ` 00b6182 `; about 0.2 min per week (3 lost runs) |
 | flaky | ` tests/database.test.js > database > opens a connection ` | failed 2 of 7 runs (8.2% to 64.1%); passed and failed on ` 00b6182 `; about 0.1 min per week (2 lost runs) |
 
-Every test gets one status:
+Each test gets one status. Results that share one name and can't be told apart get none.
 
 | Status | Meaning |
 | --- | --- |
@@ -140,7 +140,7 @@ One page with what failed, what is flaky and how often, and a pass and fail time
 flakeverdict report --html report.html --history history.ndjson
 ```
 
-The page holds failure messages unless `--no-messages` is given, and says so at the top. **Don't publish a page with messages**: they can hold secrets, and nothing masks them there.
+The page holds failure messages unless you pass `--no-messages`, and it says so at the top. **Don't publish a page with messages**: they can hold secrets, and nothing masks them there.
 
 In the Action, `html-report: true` uploads the page with each run. It then holds test names and no failure messages: [details](https://github.com/thenamakop/flakeverdict/blob/master/docs/github-action.md#the-html-report).
 

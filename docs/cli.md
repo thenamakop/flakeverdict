@@ -1,6 +1,6 @@
 # The command line
 
-Start with the [README](../README.md#quickstart), which installs the command and runs it once. This page holds the details.
+Start with the [README](../README.md#quickstart), which shows how to install the command and run it once. This page holds the details.
 
 You need Node 24 or later. `gate`, `quarantine` and the history also need git, 2.38 or later.
 
@@ -21,7 +21,7 @@ flakeverdict rerun --cmd "npx vitest run --reporter=junit --outputFile=junit.xml
 flakeverdict doctor packages/a/junit.xml
 ```
 
-`rerun` counts a report only when the run wrote it, so a fixed path is enough. For a command that needs a new folder each time, `{runDir}` names one. It is put into the command as plain text: put quotes around it where the path of your temp folder has a space.
+`rerun` counts a report only when the run wrote it, so a fixed path is enough. For a command that needs a new folder each time, `{runDir}` names one. It is put into the command as plain text: put quotes around it if the path of your temp folder has a space.
 
 ## Known flaky tests
 
@@ -47,7 +47,7 @@ flakeverdict gate packages/a/junit.xml packages/b/junit.xml --base $(git rev-par
 
 * **Name each report file.** If a named file is missing, `gate` does not apply quarantine. A pattern such as `packages/*/junit.xml` can't show that a package crashed before it wrote its report.
 * **Keep coverage, lint and other limits in their own steps.** `gate` sees one exit code, so it can't see a second reason for a failure.
-* **An entry counts once it is on the base branch.** `gate` takes `.flakeverdict/quarantine.json` from the `--base` commit. An entry in your working tree excuses nothing, so a change can't quarantine its own failures. Merge the entry first, in its own pull request.
+* **An entry counts once it is on the base branch.** `gate` takes `.flakeverdict/quarantine.json` from the base commit: the one you give with `--base`, or in GitHub Actions the one that the event names. An entry in your working tree excuses nothing, so a change can't quarantine its own failures. Merge the entry first, in its own pull request.
 
 ## Leaving quarantined tests out of the run
 
@@ -63,7 +63,7 @@ flakeverdict quarantine export --format pytest --out quarantine_deselect.py --ba
 python -m pytest -p quarantine_deselect
 ```
 
-With `tests::checkout` quarantined, of two tests, the cargo-nextest file holds this, and the run leaves the test out:
+Say you have two tests and `tests::checkout` is quarantined. The cargo-nextest file holds the first line below, and the run leaves that test out:
 
 ```text
 not ((binary_id(=shop) & test(=tests::checkout)))

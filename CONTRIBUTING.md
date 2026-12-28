@@ -2,7 +2,7 @@
 
 Bug reports and pull requests are welcome. For a change in how tests are classified, open an issue first: the rules are written down in the [design](docs/designs/detection-model.md) and were measured in the [evaluation](docs/EVALUATION.md), so such a change means measuring again.
 
-A problem with security goes through [the security policy](SECURITY.md), not through an issue.
+Report a security problem as [the security policy](SECURITY.md) says, not in an issue.
 
 ## Set up
 
@@ -16,7 +16,7 @@ pnpm test
 pnpm build
 ```
 
-CI runs these on Linux and Windows. A few tests need pytest and are skipped without it.
+CI runs these on Linux and Windows. One test needs pytest and is skipped without it, and a few run on one operating system only.
 
 ## Layout
 

@@ -9,7 +9,7 @@ The first version.
 ### Added
 
 * Reading of JUnit XML from Vitest, Jest, pytest, cargo-nextest, Go (gotestsum), Maven Surefire and Playwright, and of plain JUnit files, including retry markers. Reports are treated as untrusted and have size limits.
-* A status for every test (flaky, suspect, broken, stable or insufficient data) and a verdict for every failure, with a confidence interval.
+* A status for each test (flaky, suspect, broken, stable or insufficient data), a verdict for each failure, and confidence intervals on failure rates. Results that can't be told apart get neither status nor verdict.
 * The `flakeverdict` command: `analyze`, `rerun`, `gate`, `quarantine`, `doctor` and `report`.
 * A GitHub Action that keeps history in workflow artifacts, writes a job summary and one pull request comment, and can gate a run on a quarantine file.
 * One self-contained HTML report, from the command or from the Action.
