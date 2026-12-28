@@ -113,3 +113,13 @@ describe('pytest', () => {
     expect(made([one]).content).not.toContain('test_a"');
   });
 });
+
+test('a name with a character that is drawn as nothing is the same name in both exports', () => {
+  const name = 'a\u{1d159}\ufdd0b';
+  const nextest = exportQuarantine('nextest', [entry(['s', 's', name])], OPTIONS);
+  expect(nextest.content).toBe('not ((binary_id(=s) & test(=a\\u{1d159}\\u{fdd0}b)))\n');
+  const one = entry(['pytest', 't', name], 't.py');
+  const pytest = exportQuarantine('pytest', [one], OPTIONS);
+  expect(pytest.content).toContain('"t.py::a\\U0001d159\\ufdd0b"');
+  expect([nextest.leftOut, pytest.leftOut]).toEqual([[], []]);
+});

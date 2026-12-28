@@ -109,3 +109,5 @@ The [README](../README.md#limits) has the main ones. Also:
 * GitHub allows the workflow token 1,000 API requests per hour for the whole repository. A large matrix without a report job can use them up. Runs then continue without history.
 * `gate` proves only that a report was written during this job, not that the test step of this job wrote it.
 * GitHub Enterprise Server was not tried.
+* On a re-run of a pull request run, "failed 3 of 7 runs" includes the pull request's own first attempt, and "failed 2 of 6 runs on master" in the verdict does not.
+* GitHub masks a secret only when the whole of it is shown. A long message is cut at a line break, or at a space when one line is too long, so part of a secret that holds a space can be shown unmasked.

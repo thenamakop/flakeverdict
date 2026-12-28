@@ -171,11 +171,16 @@ test('a run that is cut off counts for nothing, also when it wrote a report', ()
   expect(() => records(cwd)).toThrow();
 });
 
-test('output that is shown is not cut in the middle of a word', () => {
+test('output that is shown starts at a line, so no half of a secret is shown', () => {
   const { code, stderr } = cli(['rerun', '--cmd', odd('shout'), '--junit', 'r.xml']);
   expect(code).toBe(3);
   expect(stderr).toContain('end');
   expect(stderr).not.toContain('TOKEN');
+});
+
+test('a character that arrives in two parts is shown whole', () => {
+  const { stderr } = cli(['rerun', '--cmd', odd('split'), '--junit', 'r.xml']);
+  expect(stderr).toContain('caf\u00e9');
 });
 
 test('a clock that is set back during a call does not damage the history', () => {

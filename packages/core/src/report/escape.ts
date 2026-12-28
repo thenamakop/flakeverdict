@@ -1,9 +1,11 @@
 // The only functions that make outside text safe to show (design 9.3).
 
 // Characters that hide or reorder text: format characters, line and paragraph separators, lone
-// surrogates, everything Unicode says is not drawn, and the blank Braille pattern.
+// surrogates, everything Unicode says is not drawn, noncharacters, the blank Braille pattern and
+// the blank notehead.
 /** Characters that change or hide the text around them. */
-export const HIDDEN = /[\p{Cf}\p{Zl}\p{Zp}\p{Cs}\p{Default_Ignorable_Code_Point}\u2800]/gu;
+export const HIDDEN =
+  /[\p{Cf}\p{Zl}\p{Zp}\p{Cs}\p{Default_Ignorable_Code_Point}\p{Noncharacter_Code_Point}\u2800\u{1d159}]/gu;
 const CONTROL = /\p{Cc}/gu;
 
 const hex = (char: string): string => (char.codePointAt(0) as number).toString(16).toUpperCase();

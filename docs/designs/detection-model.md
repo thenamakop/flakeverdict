@@ -1402,7 +1402,7 @@ Text is stored as it is and escaped once, when it is written. Each kind of outpu
 | Step outputs | Only numbers, fixed words and paths chosen by flakeverdict. Never text from a report |
 | Runner filters from `quarantine export` | Escaped for that runner's filter syntax and written to a file, never put into a command |
 
-**Characters that hide or reorder text,** such as right-to-left overrides and zero-width spaces, are replaced with a visible mark in every output for people. Otherwise a name could look like a different test. JSON keeps the original.
+**Characters that hide or reorder text,** such as right-to-left overrides and zero-width spaces, are replaced with a visible mark in every output for people. So are noncharacters and the blank notehead U+1D159, which nothing draws. The unusual spaces, such as the no-break space, stay as they are: they look like a space, and a name that differs only in them is still told apart by its short id. JSON keeps the original.
 
 **Markdown.** Untrusted text is written as code, **without numeric character codes**. GitHub hides secrets in a job summary by looking for the secret's exact text in the file. The [runner's source](https://github.com/actions/runner/blob/main/src/Runner.Worker/FileCommandManager.cs) shows this, line by line. If `_` were written as `&#95;`, the search would miss the secret, and the page would still show it.
 
@@ -1420,7 +1420,7 @@ Both were tested with [GitHub's own Markdown renderer](https://docs.github.com/e
 
 A secret that contains a table bar is the one case that a code span changes. Tests hold these cases. In a real run (24 December 2026) a dummy secret in a message and in a test name was masked in the job summary and in the log, and was plain in the test name in the history artifact.
 
-**Size limits.** Cutting text can split a secret, and masking then misses the first half. Text in a job summary is therefore cut only at a line break, or at a space if a single line is too long. If there is neither, the text is left out and the summary says so.
+**Size limits.** Cutting text can split a secret, and masking then misses the first half. Text in a job summary is therefore cut only at a line break, or at a space if a single line is too long. If there is neither, the text is left out and the summary says so. This leaves one known limit: a single line that is too long is cut at a space, so where a secret itself holds a space, the part before that space can be shown and is not masked. Cutting only at line breaks would leave out every long one-line message, which costs more. The output of a command that `rerun` or `gate` captured is cut at a line break only.
 
 | Output | Limit | When it is reached |
 | --- | --- | --- |
@@ -1916,6 +1916,7 @@ These are accepted, and the user documentation lists them:
 * **The Action proves only that a report was written during this job.** A report from an earlier step of the same job, or one that is checked in to the repository, still looks fresh (section 11.2). `flakeverdict gate -- <test command>` does not have this gap and is recommended.
 * **100 runs that saved only record-only files, without a reset of `history.generation`,** keep a new history from starting while the key shows in them and the time runs out (section 8.3). It ends when those runs expire, 14 days by default.
 * **Large matrices can use up the API requests** (section 10.4). In the worst case, with 6 environments and 4 shards, the matrix setup allows 7 runs per hour on pull requests, or 11 when the checkout contains the base commit. Without the matrix setup it is 1. When the limit is reached, runs continue without history and nothing is lost for good.
+* **On a re-run of a pull request run, two counts differ.** "failed 3 of 7 runs" includes the pull request's own first attempt, and a verdict such as "failed 2 of 6 runs on master" does not (section 8.7).
 * **The count of entries that are not tests is not stored in history** (section 3.6). A report built only from stored records shows 0 for it.
 * **Git LFS set up only in the repository** (`git lfs install --local`). When flakeverdict asks git for local changes, a filter that only the repository names is not run, because a repository can name any program there, so an LFS file could be reported as changed, and the run would then count as made from a tree with local changes. It did not happen on a GitHub runner with `lfs: true` in the checkout (24 December 2026).
 * **A Go job whose re-run passed counts as a lost run.** A gotestsum report does not show what the runner decided, so a test with one failed entry counts as failed (section 3.5). With `--rerun-fails` the job may well have passed, and the impact score (section 6.2) then charges the whole job time instead of the time of the re-run. It can overstate what such a test costs, and it changes no status.

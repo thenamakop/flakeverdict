@@ -177,3 +177,16 @@ test('what is written is read back, and in one order whatever order it came in',
     }),
   );
 });
+
+// Both are drawn as nothing, and both can stand in a test name that a report holds.
+test.each([
+  ['the blank notehead', '\u{1d159}'],
+  ['a noncharacter', '\ufdd0'],
+])('a name with %s is written as an escape, and still matches', (_, char) => {
+  const name = `adds${char}items`;
+  const text = formatQuarantine([entry(name)]);
+  expect(text).not.toContain(char);
+  const read = parseQuarantine(text);
+  expect(read[0]?.id).toEqual(['s', 'c', name]);
+  expect(kinds(job([failed(name)]), read)).toEqual(['quarantined']);
+});

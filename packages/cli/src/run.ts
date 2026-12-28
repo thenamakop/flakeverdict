@@ -102,20 +102,22 @@ export function run(command: string, options: RunOptions): Running {
   });
   let output = '';
   let cut = false;
-  const collect = (chunk: Buffer) => {
-    output += chunk.toString();
+  const collect = (chunk: string) => {
+    output += chunk;
     if (output.length <= KEPT) return;
     output = output.slice(-KEPT);
     cut = true;
   };
-  // Half a secret is no longer masked, so what was cut into is dropped (design 9.3).
+  // Half a secret is no longer masked, and a secret can hold a space, so the line that was cut
+  // into is dropped (design 9.3).
   const kept = (): string => {
     if (!cut) return output;
-    const at = output.search(/[\n ]/);
+    const at = output.indexOf('\n');
     return at < 0 ? '' : output.slice(at + 1);
   };
-  child.stdout?.on('data', collect);
-  child.stderr?.on('data', collect);
+  // A decoder for each pipe, so that a character sent in two parts is not broken.
+  child.stdout?.setEncoding('utf8').on('data', collect);
+  child.stderr?.setEncoding('utf8').on('data', collect);
   let ended = false;
   const done = new Promise<Finished>((resolve) => {
     child.on('error', (error) => {

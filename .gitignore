@@ -14,6 +14,7 @@ packages/cli/README.md
 .env.*
 *.log
 .flakeverdict/history*.ndjson
+.flakeverdict/rerun-history.jsonl
 bench/results/
 tmp/
 

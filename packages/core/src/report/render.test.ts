@@ -314,3 +314,15 @@ test.each([
   const shown = { ...failing(['t']), run: { tests: 1, failed, skipped: 0 } };
   expect(renderMarkdown(shown)).toContain(title);
 });
+
+test('a noncharacter and the blank notehead are marked, because nothing draws them', () => {
+  expect(forTerminal('a\u{1d159}b\ufdd0c\u{10ffff}')).toBe('a<U+1D159>b<U+FDD0>c<U+10FFFF>');
+});
+
+test('one entry that is not a test is named in the singular', () => {
+  const report = flaky();
+  const said = (notTests: number) =>
+    renderTerminal({ report: { ...report, counts: { ...report.counts, notTests } } });
+  expect(said(1)).toContain('1 entry that is not a test');
+  expect(said(2)).toContain('2 entries that are not tests');
+});

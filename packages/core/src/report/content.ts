@@ -290,7 +290,8 @@ export function content(shown: Shown): Content {
   if (history) head.push(history);
   if (counts.onlySkipped > 0) head.push([`${count(counts.onlySkipped, 'test')} only skipped`]);
   if (counts.notTests > 0) {
-    head.push([`${count(counts.notTests, 'entry', 'entries')} that are not tests`]);
+    const what = counts.notTests === 1 ? 'that is not a test' : 'that are not tests';
+    head.push([`${count(counts.notTests, 'entry', 'entries')} ${what}`]);
   }
 
   const failures: Section = {

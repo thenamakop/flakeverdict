@@ -1,4 +1,4 @@
-// Test commands that behave badly: node odd.mjs <linger|slow|stuck|shout> <report>
+// Test commands that behave badly: node odd.mjs <linger|slow|stuck|shout|split> <report>
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -24,7 +24,11 @@ if (what === 'slow') {
     detached: true,
     stdio: 'ignore',
   }).unref();
+} else if (what === 'split') {
+  // The two bytes of one character, sent apart.
+  process.stdout.write(Buffer.from('caf\u00e9').subarray(0, 4));
+  setTimeout(() => process.stdout.write(Buffer.from('caf\u00e9').subarray(4)), 200);
 } else {
-  // More than is kept, with the cut inside the first word after `k`.
-  process.stdout.write(`k SECRET-abcdefghij-TOKEN${'y'.repeat(4090)} end`);
+  // More than is kept, with the cut inside a secret that holds a space.
+  process.stdout.write(`k SECRET-abc TOKEN${'y'.repeat(4085)}\nend`);
 }
