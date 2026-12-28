@@ -157,6 +157,25 @@ describe('which histories are read', () => {
     expect([zips, mostZips]).toEqual([5, 5]);
   });
 
+  test('stops after 20 runs once a full history is read', async () => {
+    const runs = [...(await recordsOnly(1, 59, HEAD)), await saved(60)];
+    const { result } = await search({ runs });
+    expect(result.looked).toBe(20);
+  });
+
+  test('looks at 100 runs at most', async () => {
+    const runs = await recordsOnly(1, 120, HEAD);
+    const { result } = await search({ runs }, {}, [jobKey], 30_000);
+    expect(result.looked).toBe(100);
+  }, 60_000);
+
+  test('a branch name is sent as one value, whatever it holds', async () => {
+    const { requests } = await search({}, { defaultBranch: 'a&b#c' });
+    const lists = requests.filter((r) => r.startsWith('actions/workflows/'));
+    expect(lists).toHaveLength(3);
+    for (const list of lists) expect(list).toContain('?branch=a%26b%23c&event=');
+  });
+
   test('asks once for each of the three trusted events, on the default branch', async () => {
     const { requests } = await search({});
     expect(requests.filter((r) => r.startsWith('actions/workflows/'))).toEqual(
@@ -274,6 +293,55 @@ describe('what is said when something is wrong', () => {
     const { result, messages } = await search({ runs });
     expect(result.others.map((h) => h.records.map((r) => r.key.runId))).toEqual([['2']]);
     expect(messages[0]).toContain('the workflow has history for');
+  });
+
+  test('of two artifacts of another environment, the newer one is read', async () => {
+    const other = { ...jobKey, environment: '{"node":"22"}' };
+    const at = async (id: number, createdAt: string) => ({
+      ...artifact(full(await record(1, { of: other, id }))),
+      createdAt,
+    });
+    const artifacts = [await at(1, '2026-12-01T10:00:00Z'), await at(2, '2026-12-01T11:00:00Z')];
+    const { result } = await search({ runs: [{ id: 1, artifacts }] });
+    expect(result.others[0]?.records.map((r) => r.recordId.at(-1))).toEqual(['2']);
+  });
+
+  test('the results of one run of another environment are not its history', async () => {
+    const other = { ...jobKey, environment: '{"node":"22"}' };
+    const only = artifact(recordOnly(await record(1, { of: other }), 1));
+    const { result, messages } = await search({ runs: [{ id: 1, artifacts: [only] }] });
+    expect(result.others).toEqual([]);
+    expect(messages).toEqual(['no history yet']);
+  });
+
+  test('a job of a commit that was removed is not named', async () => {
+    const history = full(await record(1, { of: { ...jobKey, job: 'old-name' }, sha: 'gone' }));
+    const run = { id: 1, head_sha: 'gone', artifacts: [artifact(history)] };
+    const { messages } = await search({ runs: [run] });
+    expect(messages).toEqual(['no history yet']);
+  });
+
+  test('expired results of single runs say that the runs are too old', async () => {
+    const gone = { ...artifact(recordOnly(await record(1), 1)), expired: true };
+    const { messages } = await search({ runs: [{ id: 1, artifacts: [gone] }] });
+    expect(messages).toEqual([expect.stringMatching(/^no trusted run in the last 14 days/)]);
+  });
+
+  test('a newer format of an older generation is not looked at', async () => {
+    const newer = {
+      name: artifactName('history', key, 1, 'ab'),
+      files: { [fileName(jobKey, 1)]: '{"v":2}\n' },
+    };
+    const { found, messages } = await search(
+      { runs: [{ id: 1, artifacts: [newer] }] },
+      {},
+      [jobKey],
+      5000,
+      0,
+      2,
+    );
+    expect(found.newer).toBe(false);
+    expect(messages).toEqual(['no history yet']);
   });
 
   test('a history that expired', async () => {
@@ -923,6 +991,13 @@ describe('what a test job sent', () => {
     expect(sent.map((one) => one.record.record.key.runId)).toEqual(['9000']);
   });
 
+  test('expired results and results of a local run are left out', async () => {
+    const expired = { ...(await sentBy(await record(9000))), expired: true };
+    const local = await sentBy(await record(9000, { source: 'local', id: 9001 }));
+    const { sent, unread } = await read(expired, local);
+    expect([sent, unread]).toEqual([[], 0]);
+  });
+
   test('a file of another job than its name says is not read', async () => {
     const other = { ...jobKey, job: 'unit-tests' };
     const named = await sentBy(await record(9000, { of: other }), jobKey);
@@ -1244,4 +1319,16 @@ test('a record of an earlier attempt that could not be downloaded stops the sear
     path.endsWith('/zip') ? new Response('{}', { status: 429 }) : null;
   const { result, found } = await search({ runs, fail }, { runAttempt: 2 });
   expect([result.failed?.kind, mayReplace(result, found)]).toEqual(['rate-limit', false]);
+});
+
+test('a new job key with a file of a newer format does not say that a history is started', async () => {
+  const newer = {
+    name: artifactName('history', keyName(third, 1), 1, 'ab'),
+    files: { [fileName(third, 1)]: '{"v":2}\n' },
+  };
+  const runs = [...(await matrixRuns(1, 29, { full: [jobKey] })), { id: 30, artifacts: [newer] }];
+  const { of } = await matrix({ runs }, { keys: [jobKey, added, third] });
+  expect(of(third).messages).toEqual([
+    'history was written by a newer flakeverdict; update this one',
+  ]);
 });

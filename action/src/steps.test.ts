@@ -1046,3 +1046,31 @@ test('the page ends with the size of the history, and begins with what is about 
   expect(data.notes.join()).not.toContain('history:');
   expect(data.closing).toEqual([expect.stringMatching(/^history: .* of 15 MB/)]);
 });
+
+// Design 10.4: the time limits are of the time that requests are open. A clock that moves 6 s at
+// each reading stands in for a slow network, and nothing waits.
+describe('the network time limits', () => {
+  const slowNetwork = () => {
+    let at = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => {
+      at += 6000;
+      return at;
+    });
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  test('the history has 10 s', async () => {
+    await step();
+    slowNetwork();
+    const { said } = await step({ id: 2 });
+    expect(said).toContain('GitHub took more than 10 s');
+  });
+
+  test('the results of the test jobs have 60 s', async () => {
+    vi.stubEnv('PATH', '');
+    for (let i = 0; i < 3; i++) await collect('22');
+    slowNetwork();
+    const { summary } = await report();
+    expect(summary).toContain('results from 3 test jobs');
+  });
+});
