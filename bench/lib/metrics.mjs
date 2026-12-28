@@ -155,7 +155,7 @@ export function accused(rows, labels, rule) {
   });
 }
 
-const NOTE = `Counts are pooled over the seeds: one unit is one test in one seed. Recall is over every flaky test, also one that never failed. "Without" outages leaves the outage tests out of the counts; the outage runs stay in the history. Intervals are Wilson intervals at 95% (for F1, those of TP / (TP + FP + FN) put through 2J / (1 + J)); beside each are the lowest and highest seed. They cover new random draws for this mix of tests. They don't cover another mix, other outage times or real projects. Stable, broken, fixed, regression and outage tests do the same in every seed, so the seeds are copies for them, and the outage tests are close to one event. Intervals marked † are too narrow for this reason.
+const NOTE = `Counts are pooled over the seeds: one unit is one test in one seed. Recall is over every flaky test, also one that never failed. "Without" outages leaves the outage tests out of the counts; the outage runs stay in the history. Intervals are Wilson intervals at 95% (for F1, those of TP / (TP + FP + FN) put through 2J / (1 + J)); beside each are the lowest and highest seed. They cover new random draws for this mix of tests. They don't cover another mix, other outage times or real projects. Stable, broken, fixed, regression and outage tests do the same in every seed, so the seeds are copies for them, and the outage tests are close to one event. † marks an interval whose count holds such tests, so it is too narrow: in precision and F1, those with a false positive.
 `;
 
 const percent = (share) => `${(100 * share).toFixed(1)}%`;
@@ -186,15 +186,17 @@ function section(rows, labels, shape, runs, settings, files) {
       );
       const where = outages ? 'with' : 'without';
       files.main.push([shape, runs, rule, where, tp, fp, fn, ...numbers, ...misses].join(','));
+      // A false positive is a test that does the same in every seed. A true positive is not.
+      const repeated = fp > 0;
       main.push([
         label,
         where,
         tp,
         fp,
         fn,
-        cell(precision, outages),
+        cell(precision, repeated),
         cell(recall, false),
-        cell(f1, outages),
+        cell(f1, repeated),
         status ? misses.join(' / ') : '',
       ]);
     }

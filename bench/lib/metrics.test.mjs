@@ -179,6 +179,26 @@ describe('precision, recall and F1', () => {
     expect(seeds.recall).toMatchObject({ value: 5 / 8, min: 0.25, max: 1 });
   });
 
+  // Only a false positive can be a test that does the same in every seed.
+  test('† marks precision and F1 whose count holds such a test, and no other interval', () => {
+    const csv = [
+      HEADER,
+      '1,a,10,t001,stable,0,0,0',
+      '1,a,10,t003,flaky,1,1,0',
+      '1,a,10,t004,broken,1,0,0',
+      '',
+    ].join('\n');
+    const lines = tables(parseRaw(csv), labels)['results.md'].split('\n');
+    // Whether precision, recall and F1 of the row are marked.
+    const marked = (rule, outages) => {
+      const cells = lines.find((l) => l.startsWith(`| ${rule} | ${outages} |`)).split(' | ');
+      return [5, 6, 7].map((i) => cells[i].includes('†'));
+    };
+    expect(marked('failed at least once', 'without')).toEqual([true, false, true]);
+    expect(marked('`flaky`', 'without')).toEqual([false, false, false]);
+    expect(marked('`flaky`', 'with')).toEqual([false, false, false]);
+  });
+
   test('the share of each category that is wrongly accused', () => {
     expect(accused(everything, of, 'flaky')).toEqual([
       expect.objectContaining({ category: 'stable', called: 1, units: 1, share: 1 }),

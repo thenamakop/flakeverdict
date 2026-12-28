@@ -82,7 +82,7 @@ See the [settings tables](../bench/tables/settings/settings.md).
 
 **Frozen first.** We committed the settings as [`bench/frozen-settings.json`](../bench/frozen-settings.json) (commit `0c9c7a9`, 12:42:56) before the reported run started (12:43:10). We ran the reported seeds once. We changed no setting, test or category afterwards. We added the table of runs until called afterwards, from the data of that run.
 
-**Scoring.** TP counts the flaky results that were called, FP the called results that are not flaky, and FN the flaky results that were not called. Precision is TP / (TP + FP). Recall is TP / (TP + FN) over all flaky results, including those of tests that never failed. F1 is 2 TP / (2 TP + FP + FN). The intervals are Wilson intervals at 95% (for F1, the interval of TP / (TP + FP + FN) turned into F1). They cover new random draws for this mix of tests, not another mix or a real project. A † marks an interval that rests on tests which repeat in every seed, so it is too narrow.
+**Scoring.** TP counts the flaky results that were called, FP the called results that are not flaky, and FN the flaky results that were not called. Precision is TP / (TP + FP). Recall is TP / (TP + FN) over all flaky results, including those of tests that never failed. F1 is 2 TP / (2 TP + FP + FN). The intervals are Wilson intervals at 95% (for F1, the interval of TP / (TP + FP + FN) turned into F1). They cover new random draws for this mix of tests, not another mix or a real project. A † marks an interval that rests on tests which repeat in every seed, so it is too narrow. In precision and F1, those are the intervals whose counts hold a false positive.
 
 ## Tables
 
@@ -94,9 +94,9 @@ All of these are for seeds 201 to 205 unless marked. The full tables, for every 
 |---|---|---|---|---|---|
 | `flaky` | 54.3% (51.0 to 57.6) † | 100.0% (99.2 to 100.0) | 86.5% (83.4 to 89.1) | 66.8% (63.9 to 69.5) † | 92.8% (91.0 to 94.3) |
 | `flaky` or `suspect` | 54.8% (51.5 to 58.0) † | 100.0% (99.2 to 100.0) | 88.0% (85.0 to 90.5) | 67.5% (64.7 to 70.2) † | 93.6% (91.9 to 95.0) |
-| Failed at least once | 49.0% (46.1 to 52.0) † | 77.9% (74.6 to 80.9) | 96.2% (94.2 to 97.5) | 64.9% (62.2 to 67.6) † | 86.1% (83.9 to 88.0) |
-| Passed and failed | 51.4% (48.4 to 54.5) † | 84.1% (81.0 to 86.8) | 96.2% (94.2 to 97.5) | 67.0% (64.3 to 69.6) † | 89.7% (87.8 to 91.4) |
-| Flip rate | 100.0% (98.2 to 100.0) † | 100.0% (98.2 to 100.0) | 39.1% (35.1 to 43.2) | 56.2% (52.0 to 60.4) † | 56.2% (52.0 to 60.4) |
+| Failed at least once | 49.0% (46.1 to 52.0) † | 77.9% (74.6 to 80.9) † | 96.2% (94.2 to 97.5) | 64.9% (62.2 to 67.6) † | 86.1% (83.9 to 88.0) † |
+| Passed and failed | 51.4% (48.4 to 54.5) † | 84.1% (81.0 to 86.8) † | 96.2% (94.2 to 97.5) | 67.0% (64.3 to 69.6) † | 89.7% (87.8 to 91.4) † |
+| Flip rate | 100.0% (98.2 to 100.0) | 100.0% (98.2 to 100.0) | 39.1% (35.1 to 43.2) | 56.2% (52.0 to 60.4) | 56.2% (52.0 to 60.4) |
 
 | Rule | TP | FP with outages | FP without | FN |
 |---|---|---|---|---|
