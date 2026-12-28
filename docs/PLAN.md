@@ -227,6 +227,8 @@ Exit codes: 0 success, 1 policy failure (for example new flaky tests with `--fai
 
 ### 7.2 GitHub Action
 
+This was the plan. How it was built, with history from more than one run, is in the [design, section 8](designs/detection-model.md#8-history-storage-merging-and-compaction).
+
 1. Parse this job's JUnit files.
 2. Download the previous history artifact for the same workflow and job key from the latest completed run on the base branch.
 3. Merge, de-duplicate by `runId`, analyze.
