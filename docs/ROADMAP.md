@@ -1,0 +1,21 @@
+# Roadmap
+
+What is not in v0.1.0. Nothing here is promised or dated. The limits of the current version are in [design section 11.7](designs/detection-model.md#117-known-limits) and in the [Action guide](github-action.md#more-limits).
+
+## Features
+
+| Idea | Why it is not in v0.1.0 | Where it is discussed |
+| --- | --- | --- |
+| `--git` mode: check whether a test or its imports changed between two results | It was meant to keep real regressions from looking like flakiness. Counting failure streaks already does most of that, because a bug and its fix make only one streak | [ADR 0013](adr/0013-leave-out-git-mode.md) |
+| A hint for order-dependent tests, which fail only when the full suite runs | It needs runs of single tests, and `rerun` can't do that for every runner | [Plan 6.7](PLAN.md#67-order-dependence-hint) |
+| History on other CI systems, such as GitLab or Jenkins | flakeverdict can't check there which runs to trust. Single reports, `rerun` and `gate --base` work anywhere | [ADR 0010](adr/0010-trusted-runs-only.md) |
+| Settings for the environment: an `environment-key` that replaces the default, and more matrix keys to ignore | The `environment` input already names the environment, and nobody has needed more | [Design 12.1](designs/detection-model.md#121-not-in-v010) |
+
+## Ideas that need a decision first
+
+**Keep the results of attempt 1 in the Actions cache.** "Re-run all jobs" removes what the first attempt uploaded, so a test that failed and then passed on one commit is not found. A cache entry would survive the re-run. Before anything is built: can a cache entry be trusted like an artifact? History is only taken from runs that GitHub says are trusted ([design 8.3](designs/detection-model.md#83-reading)). A cache entry names no run, and a pull request can write entries of its own branch. It would have to be read only as evidence of the same run, never as history, or not at all.
+
+## The benchmark
+
+* A group of truly flaky tests that fail together. The rule for recurring groups is there to find them, and the benchmark has none.
+* Outages that differ from each other, so that the three settings of mass failures can be judged.

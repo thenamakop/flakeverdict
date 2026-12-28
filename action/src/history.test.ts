@@ -306,14 +306,6 @@ describe('what is said when something is wrong', () => {
     expect(result.others[0]?.records.map((r) => r.recordId.at(-1))).toEqual(['2']);
   });
 
-  test('the results of one run of another environment are not its history', async () => {
-    const other = { ...jobKey, environment: '{"node":"22"}' };
-    const only = artifact(recordOnly(await record(1, { of: other }), 1));
-    const { result, messages } = await search({ runs: [{ id: 1, artifacts: [only] }] });
-    expect(result.others).toEqual([]);
-    expect(messages).toEqual(['no history yet']);
-  });
-
   test('a job of a commit that was removed is not named', async () => {
     const history = full(await record(1, { of: { ...jobKey, job: 'old-name' }, sha: 'gone' }));
     const run = { id: 1, head_sha: 'gone', artifacts: [artifact(history)] };
@@ -1331,4 +1323,18 @@ test('a new job key with a file of a newer format does not say that a history is
   expect(of(third).messages).toEqual([
     'history was written by a newer flakeverdict; update this one',
   ]);
+});
+
+test('the results of one run are not a history of another environment', async () => {
+  const other = { ...jobKey, environment: '{"node":"22"}' };
+  const kept = await matrixRun(1, { only: [jobKey, other] });
+  const { result } = await search({ runs: [kept] });
+  expect(result.others).toEqual([]);
+});
+
+test('the results of one run of another job do not say that it has a history', async () => {
+  const other = { ...jobKey, job: 'unit-tests' };
+  const only = artifact(recordOnly(await record(1, { of: other }), 1));
+  const { messages } = await search({ runs: [{ id: 1, artifacts: [only] }] });
+  expect(messages).toEqual(['no history yet']);
 });

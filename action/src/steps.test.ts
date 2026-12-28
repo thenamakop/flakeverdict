@@ -1047,13 +1047,13 @@ test('the page ends with the size of the history, and begins with what is about 
   expect(data.closing).toEqual([expect.stringMatching(/^history: .* of 15 MB/)]);
 });
 
-// Design 10.4: the time limits are of the time that requests are open. A clock that moves 6 s at
+// Design 10.4: the time limits are of the time that requests are open. A clock that moves 12 s at
 // each reading stands in for a slow network, and nothing waits.
 describe('the network time limits', () => {
   const slowNetwork = () => {
     let at = 0;
     vi.spyOn(performance, 'now').mockImplementation(() => {
-      at += 6000;
+      at += 12_000;
       return at;
     });
   };
