@@ -77,12 +77,15 @@ report:
   --no-messages         Leave out failure messages, for a page that others can read
   --sha, --dialect, --max-tests  As for analyze
 
-Every command:
+analyze, rerun, gate, doctor and quarantine list:
   --format <format>     table (default), json or md
+
+Every command:
   --no-color            No colors in the table
   --quiet               No notes about progress
   --help                This text
-  --version             The version
+
+flakeverdict --version prints the version.
 
 Exit codes:
   0  success

@@ -27,7 +27,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      # With the base commit here, gate reads it with git and asks the API for nothing more.
+      # With the base commit here, gate reads the quarantine with git, without an API request.
       - if: github.event_name == 'pull_request'
         run: git fetch --no-tags --depth=1 origin "$BASE"
         env:

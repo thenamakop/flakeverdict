@@ -219,7 +219,7 @@ test_shop.py .                                                           [100%]
 ======================= 1 passed, 1 deselected in 0.04s =======================
 ```
 
-* **On a pull request, give `--base`.** Without it the list is read from the working tree, so a change could leave out the very test that it breaks. A skipped test tells nothing: prefer `gate` where you can.
+* **On a pull request, the list must come from the base commit.** In GitHub Actions the event names that commit, `--base` is not used, and the checkout must hold it (`fetch-depth: 0`). Elsewhere give `--base`: without it the list is read from the working tree, so a change could leave out the very test that it breaks. A skipped test tells nothing: prefer `gate` where you can.
 * **Exact names only.** An entry that the runner's syntax can't name exactly is reported and its test still runs. pytest needs the file of each test, which its reports hold with `junit_family=xunit1`.
 * **A removed test binary stops cargo-nextest** ("operator didn't match any binary IDs"). `flakeverdict quarantine remove <id>` fixes it. An entry for a removed test in a binary that is still there does nothing.
 * **Only active entries.** Run the export before each test run, so that an expired entry stops counting.
@@ -308,12 +308,15 @@ report:
   --no-messages         Leave out failure messages, for a page that others can read
   --sha, --dialect, --max-tests  As for analyze
 
-Every command:
+analyze, rerun, gate, doctor and quarantine list:
   --format <format>     table (default), json or md
+
+Every command:
   --no-color            No colors in the table
   --quiet               No notes about progress
   --help                This text
-  --version             The version
+
+flakeverdict --version prints the version.
 
 Exit codes:
   0  success

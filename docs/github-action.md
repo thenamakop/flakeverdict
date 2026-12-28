@@ -38,7 +38,7 @@ In a matrix, pass `environment: ${{ toJSON(matrix) }}`, so that each environment
 
 | Output | Value |
 | --- | --- |
-| `failed-tests` | Tests that failed in the reports of this run. A test that passed on a retry is not counted. Empty when a report could not be read |
+| `failed-tests` | Tests that failed in the reports of this run. A test that passed on a retry is not counted. Empty when a report could not be read. Not set in `mode: gate` |
 | `flaky-tests` | Tests that are flaky in the history that was read, without the results of this run. Empty when no history was read |
 | `suspect-tests` | The same for suspect tests |
 | `broken-tests` | The same for broken tests |
@@ -52,7 +52,7 @@ A workflow that lists `permissions` gets only what it lists. Each feature that l
 | Permission | Used for | Without it |
 | --- | --- | --- |
 | none | The job summary, and uploading artifacts | |
-| `actions: read` | Reading earlier histories, and the start time of the job | No history. `gate` can't prove how old a report is, so a quarantined failure stays red |
+| `actions: read` | Reading earlier histories, and the start time of the job | No history. `gate` can't prove how old a report is, so a quarantined failure stays red. In `mode: report` the results of the test jobs can't be read, so nothing is reported |
 | `contents: read` | On a private repository: checking the commit of a history, and reading the quarantine from a commit | History is not read, and `gate` treats the quarantine as empty, so failures stay red |
 | `pull-requests: write` | The pull request comment | No comment. The job summary is still written |
 
@@ -68,7 +68,7 @@ There is no server. Each run on your default branch uploads a new copy of the hi
 * **A pull request reads the history and never changes it.** It uploads only its own results, so that a re-run of the same run can compare the attempts.
 * **What is kept:** test names, results, durations and a fingerprint of each failure. Failure messages are not stored.
 * **How long:** artifacts expire after 14 days (`retention-days`). Inside a history, the newest 200 runs are kept in full, and older ones as totals.
-* **Storage:** every run uploads a full copy. A history of 10,000 tests and 200 runs without shards was under 1 MB zipped, measured with made-up results. GitHub limits [artifact storage](https://docs.github.com/en/billing/concepts/product-billing/github-actions) for private repositories, so a busy one may want a shorter retention.
+* **Storage:** every run that saves a history uploads a full copy. A history of 10,000 tests and 200 runs without shards was under 1 MB zipped, measured with made-up results. GitHub limits [artifact storage](https://docs.github.com/en/billing/concepts/product-billing/github-actions) for private repositories, so a busy one may want a shorter retention.
 * **Starting over:** raise `history.generation` in `.flakeverdict/config.json`, for example after a harmful dependency was removed.
 
 Problems with the history never fail a job. The job summary says what happened.
@@ -94,7 +94,7 @@ The page needs no network. Its policy lets no other script run.
 
 ## Quarantine
 
-`gate` reads `.flakeverdict/quarantine.json` from a commit that the change under test can't edit: on a pull request, the base commit. Entries are added with the [command line](../README.md#known-flaky-tests), and count once they are merged.
+`gate` reads `.flakeverdict/quarantine.json` from a commit that a pull request can't edit: its base commit. On a push to the default branch it reads the pushed commit itself, so a direct push can quarantine its own failure. On a push to another branch it reads the newest commit of the default branch. Entries are added with the [command line](../README.md#known-flaky-tests), and count once they are merged.
 
 * The test step needs `continue-on-error: true` and an `id`, and the `gate` step decides how the job ends. **Never use `continue-on-error` without the gate step:** failed tests would pass.
 * Put the `gate` step before the step that reports.
