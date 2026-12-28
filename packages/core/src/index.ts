@@ -91,4 +91,4 @@ export type {
 } from './report/model.js';
 export { renderTerminal } from './report/terminal.js';
 
-export const version = '0.0.0';
+export const version = '0.1.0';

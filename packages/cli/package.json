@@ -1,8 +1,26 @@
 {
   "name": "@thenamakop/flakeverdict",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Flaky-test detector for JUnit XML from any test runner",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thenamakop/flakeverdict.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/thenamakop/flakeverdict#readme",
+  "bugs": {
+    "url": "https://github.com/thenamakop/flakeverdict/issues"
+  },
+  "keywords": [
+    "flaky-tests",
+    "flaky",
+    "junit",
+    "testing",
+    "ci",
+    "github-actions",
+    "cli"
+  ],
   "type": "module",
   "bin": {
     "flakeverdict": "dist/flakeverdict.js"

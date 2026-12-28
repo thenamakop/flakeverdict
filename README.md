@@ -2,7 +2,7 @@
 
 **Find the tests that lie.** flakeverdict reads the JUnit XML your test runner already writes, tells a *flaky* test (it passes and fails on the same code) from a *broken* one, says how sure it is, and reruns a test until it is decided or a limit is reached.
 
-> Status: **pre-alpha, in active development.** Nothing is published yet. The command line works from a clone, and you can use the [GitHub Action](#github-action) by the SHA of a commit.
+> Status: **early.** 0.1.0 is the first release, and behaviour may still change before 1.0.
 
 It is open source, needs no server or database, and works with any test runner that can write JUnit XML:
 
@@ -19,16 +19,10 @@ A flaky test passes and fails on the same code, because of a race, a timeout, sh
 
 ## Quickstart
 
-You need Node 24 or later. Until the first release is on npm, build the command from a clone, with [pnpm](https://pnpm.io):
+You need Node 24 or later.
 
 ```sh
-git clone https://github.com/thenamakop/flakeverdict.git
-cd flakeverdict
-pnpm install
-pnpm build
-cd packages/cli
-npm pack
-npm install -g ./thenamakop-flakeverdict-0.0.0.tgz
+npm install -g @thenamakop/flakeverdict
 ```
 
 In an empty folder, save this as `cart.test.mjs`. Its second test fails about one time in four:
@@ -65,7 +59,7 @@ With your own tests, change `--cmd` to the command that writes a JUnit report, a
 
 ## GitHub Action
 
-The Action runs after your tests. There is no release yet. Use it by the full SHA of a commit: a branch or a tag can be moved to other code later, and the Action is given your workflow token. A full SHA always names the same code.
+The Action runs after your tests. Use it by the full SHA of the release's commit: a branch or a tag can be moved to other code later, and the Action is given your workflow token. A full SHA always names the same code.
 
 For one test job ([docs/examples/single-job.yml](https://github.com/thenamakop/flakeverdict/blob/master/docs/examples/single-job.yml)):
 

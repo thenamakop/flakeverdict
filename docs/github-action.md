@@ -1,6 +1,6 @@
 # The GitHub Action
 
-Start with the [README](../README.md#github-action). This page holds the details. There is no release yet, so use the Action by the full SHA of a commit: `thenamakop/flakeverdict@<full commit SHA>`.
+Start with the [README](../README.md#github-action). This page holds the details. Use the Action by the full SHA of the release's commit: `thenamakop/flakeverdict@<full commit SHA>`.
 
 ## Setups
 
