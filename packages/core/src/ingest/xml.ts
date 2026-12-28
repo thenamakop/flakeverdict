@@ -94,7 +94,7 @@ class Parser extends SaxesParser {
 // The check between pieces never sees a name that ends inside one piece, so it is checked here too.
 // saxes calls `piHandler` if there is one. It is on the prototype because one more handler set with
 // `on` makes parsing several times slower (ADR 0014).
-// ponytail: names a private property; a parser with size limits would replace it.
+// TODO: a parser with size limits of its own would replace this, which names a private property.
 Object.defineProperty(Parser.prototype, 'piHandler', {
   value(this: Parser, { target }: { target: string }): void {
     if (target.length > this.maxName) this.fail(longName(this.maxName));
@@ -103,7 +103,7 @@ Object.defineProperty(Parser.prototype, 'piHandler', {
 
 // saxes declares this method private, so a subclass cannot override it in TypeScript. That is why
 // saxes is pinned to an exact version.
-// ponytail: replaces a private method; use a public entity option when saxes has one.
+// TODO: use a public entity option when saxes has one, in place of replacing a private method.
 Object.defineProperty(Parser.prototype, 'parseEntity', {
   value(this: Parser, entity: string): string {
     if (entity.length > MAX_ENTITY_LENGTH) {
@@ -125,7 +125,8 @@ Object.defineProperty(Parser.prototype, 'parseEntity', {
 /**
  * What saxes collects until a construct ends: text, CDATA, comments, processing instructions and
  * attribute values in `text`, and so on. A report that never ends one would grow them without limit.
- * ponytail: private state of the pinned saxes; a parser with size limits would replace it.
+ * TODO: a parser with size limits of its own would replace this reading of the pinned saxes'
+ * private state.
  */
 interface Held {
   text: string;

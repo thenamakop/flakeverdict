@@ -15,6 +15,20 @@ What is not in v0.1.0. Nothing here is promised or dated. The limits of the curr
 
 **Keep the results of attempt 1 in the Actions cache.** "Re-run all jobs" removes what the first attempt uploaded, so a test that failed and then passed on one commit is not found. A cache entry would survive the re-run. Before anything is built: can a cache entry be trusted like an artifact? History is only taken from runs that GitHub says are trusted ([design 8.3](designs/detection-model.md#83-reading)). A cache entry names no run, and a pull request can write entries of its own branch. It would have to be read only as evidence of the same run, never as history, or not at all.
 
+## Shortcuts in the code
+
+Each has a `TODO:` comment at its place, which says what would replace it.
+
+| Where | The limit today |
+| --- | --- |
+| `packages/core/src/analyze/fingerprint.ts` | Source files are known by a list of extensions. Others keep their line numbers in the fingerprint |
+| `packages/core/src/analyze/mass.ts` | Every pair of mass failures is compared |
+| `packages/core/src/analyze/settings.ts` | The limit on pairs for clusters can take over 5 s in an extreme suite |
+| `packages/core/src/ingest/xml.ts` (3) | The size limits reach into private parts of the pinned XML parser |
+| `packages/core/src/quarantine/export.ts` | A test of a custom harness with runs of spaces in its name is not left out by the nextest export |
+| `packages/node/src/reports.ts` | The message text of the first 1,000 different failures is kept |
+| `tsconfig.base.json` | Type checks skip library types, because of one dependency |
+
 ## The benchmark
 
 * A group of truly flaky tests that fail together. The rule for recurring groups is there to find them, and the benchmark has none.

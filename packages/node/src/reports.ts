@@ -50,8 +50,8 @@ export interface ReadReports {
   writtenAt: Date;
 }
 
-// ponytail: the text of the first 1,000 different failures is kept, which is more than any output
-// shows in full. Raise it if a terminal report is found to miss messages.
+// TODO: keep the text of the failures that the output shows, not of the first 1,000 different ones.
+// That is more than any output shows in full today.
 const KEPT_MESSAGES = 1000;
 const KEPT_LENGTH = 4096;
 

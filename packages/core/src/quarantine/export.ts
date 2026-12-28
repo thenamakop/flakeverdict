@@ -63,8 +63,8 @@ type Named = { term: string } | { why: string };
 
 function nextest([suite, classname, name]: Parts): Named {
   if (suite.startsWith('@setup-script:')) return { why: 'a setup script is not a test' };
-  // ponytail: a harness whose names hold runs of spaces has them collapsed here, so such a test
-  // keeps running; a list from `cargo nextest list` would give the real names.
+  // TODO: take the real names from `cargo nextest list`. A harness whose names hold runs of spaces
+  // has them collapsed here, so such a test keeps running.
   if (classname !== suite || suite === '' || name === '') {
     return { why: 'not a test as cargo-nextest reports one' };
   }

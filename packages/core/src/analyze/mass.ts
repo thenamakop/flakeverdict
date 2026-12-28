@@ -155,8 +155,8 @@ export function massFailures(observed: Observed, settings: Settings): MassFailur
     }
     return same;
   };
-  // ponytail: every pair of mass failures is compared. Index them by test if a history ever holds
-  // hundreds of them.
+  // TODO: index the mass failures by test. Every pair is compared, which is too slow once a
+  // history holds hundreds of them.
   list.forEach((mass, a) => {
     const runs = new Set(list.flatMap((_, b) => (a === b || similar(a, b) ? [runOf(b)] : [])));
     mass.togetherRuns = runs.size;

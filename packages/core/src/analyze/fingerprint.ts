@@ -70,8 +70,9 @@ export const RULES: readonly Rule[] = [
   },
   {
     // A file name ends in a known extension, so that `status.code:404` keeps its number.
-    // ponytail: a hand-kept list, and an extension that is not on it keeps its line numbers.
-    // Add it here, and raise FINGERPRINT_RULES once a release has shipped.
+    // TODO: take any extension that a stack frame shows, not a list kept by hand. Until then an
+    // extension that is not here keeps its line numbers; adding one needs a raised
+    // FINGERPRINT_RULES once a release has shipped.
     name: 'line and column',
     pattern:
       /(\.(?:bats|c|cc|cjs|clj|cljc|cljs|coffee|cpp|cr|cs|css|csv|cts|cxx|dart|ejs|elm|erb|erl|ex|exs|feature|fs|go|gradle|groovy|h|hh|hpp|hs|html|hxx|java|jl|js|json|jsx|kt|kts|less|lua|m|mjs|ml|mm|mts|nim|php|pl|proto|ps1|psm1|py|rb|rs|scala|scss|sh|sol|sql|svelte|swift|tf|toml|ts|tsx|vb|vue|xml|yaml|yml|zig)\b|<tmp>):\d+(?::\d+)?/gi,
