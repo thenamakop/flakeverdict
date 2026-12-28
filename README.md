@@ -9,6 +9,10 @@ It is open source, needs no server or database, and works with any test runner t
 * **On your machine**, `flakeverdict rerun` runs your test command again and again, and stops as soon as each test is decided.
 * **On pull requests**, a GitHub Action keeps a history in workflow artifacts, writes a job summary and keeps one comment.
 
+![A terminal: flakeverdict rerun runs a small test file 149 times and finds that one of its two tests is flaky](https://raw.githubusercontent.com/thenamakop/flakeverdict/master/docs/images/rerun.gif)
+
+*Real output of a real run of the [quickstart](#quickstart), drawn as a terminal. Waiting is cut.*
+
 ## Why
 
 A flaky test passes and fails on the same code, because of a race, a timeout, shared state or the order the tests ran in. Teams learn to click "re-run" and stop trusting red builds, which defeats the point of CI. Google has reported that flaky tests cause 4.56% of its test failures, and Microsoft about 5% for Windows and Dynamics ([both cited by Alshammari et al.](https://par.nsf.gov/servlets/purl/10273428)). They often fail together: in a study of 810 flaky tests in 24 Java projects, 75% belonged to a cluster of tests whose failures co-occur ([Parry et al., 2025](https://eprints.whiterose.ac.uk/id/eprint/236252/1/3756681.3756945.pdf)).
