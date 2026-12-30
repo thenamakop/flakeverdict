@@ -35,8 +35,8 @@ flakeverdict analyze --history <name>.ndjson --format json > <name>.result.json
 
 | File | Holds |
 | --- | --- |
-| `full.ndjson` | 200 runs on two commits and the old totals of 5 more, one of them with evidence; passed, failed, skipped and ambiguous results, and a retry |
-| `rerun.ndjson` | 21 iterations of one `rerun` call |
+| `full.ndjson` | 200 runs on two commits and the old totals of 5 more, one of them with evidence; passed, failed, skipped and ambiguous results. Its retry is in a run that became totals, and is kept as evidence there |
+| `rerun.ndjson` | 21 iterations of one `rerun` call, one of them with a retry and its attempts |
 | `record-only.ndjson` | One run of a CI job |
 | `quarantine.json` | Two entries |
 

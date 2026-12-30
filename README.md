@@ -155,7 +155,7 @@ The core rule: if the same test both passed and failed on the same commit, it is
 * **A pull request from a fork gets no comment,** only the job summary.
 * **In a matrix, use one report job.** A test job that never ran its `collect` step may go unnoticed.
 * **Merge queues and pull requests from forks were not tried** on real GitHub.
-* **Turn retries off in the runs that flakeverdict reads,** in Vitest, Jest and pytest: their reports leave out the failed attempts, so a test that failed and then passed on a retry looks like a plain pass. With pytest-rerunfailures, a rerun test shows up more than once and nothing says why, so flakeverdict treats it as ambiguous and can't classify it. For evidence, use CI job re-runs ("Re-run failed jobs" on GitHub) or `flakeverdict rerun`.
+* **Turn retries off in the runs that flakeverdict reads,** in Vitest, Jest and pytest: their reports leave out the failed attempts. With Vitest and Jest, a test that failed and then passed on a retry looks like a plain pass. With pytest-rerunfailures, a rerun test shows up more than once and nothing says why, so flakeverdict treats it as ambiguous and can't classify it. For evidence, use CI job re-runs ("Re-run failed jobs" on GitHub) or `flakeverdict rerun`.
 * **Tests that use new random seeds on each run** (property tests, fuzzers, simulation sweeps) can fail on one run and pass on the next because of a real bug, and flakeverdict calls that `flaky`. Fix the seed in the runs that flakeverdict reads, or leave those tests out.
 * **`gate`, `quarantine` and the history need git,** 2.38 or later.
 

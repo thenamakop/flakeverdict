@@ -373,7 +373,7 @@ async function publish(
     const link = await uploadReport(step, reports, [...(extra.notes ?? []), ...plain], size);
     if (link) notes.push(link);
   }
-  // Said on a first run only. It is advice, so it makes no warning.
+  // Said with "no history yet" only. It is advice, so it makes no warning.
   if (extra.retries && said.has('no history yet')) {
     deps.io.info(RETRY_HINT);
     notes.push(RETRY_HINT);

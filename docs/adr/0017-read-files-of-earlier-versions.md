@@ -6,7 +6,7 @@
 
 ## Context
 
-0.1.0 is released, so people have histories and quarantine files that it wrote. A history is not a cache: it holds the runs that the statuses are made from, and a quarantine file is written by hand. Only format 1 exists today. Without a rule, the first change of a format would call those files damaged, and a project would lose its history on upgrade.
+0.1.0 is released, so people have histories and quarantine files that it wrote. A history is not a cache: it holds the runs that the statuses are made from, and people write reasons and owners into a quarantine file. Only format 1 exists today. Without a rule, the first change of a format would call those files damaged, and a project would lose its history on upgrade.
 
 ## Options considered
 

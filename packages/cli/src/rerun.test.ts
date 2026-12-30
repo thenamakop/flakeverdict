@@ -112,6 +112,12 @@ test('undecided tests that never failed are one entry, after those that failed',
   expect(md.stdout).toContain('- undecided: 21 tests\n  - no failure in 2 runs: ');
 });
 
+test('a test with a failure comes first also when all are listed on their own', () => {
+  const { stdout } = text('ok=pass bad=fail', ['--max-runs', '2']);
+  expect(stdout.indexOf('s > c > bad')).toBeLessThan(stdout.indexOf('s > c > ok'));
+  expect(stdout).toContain('s > c > ok');
+});
+
 test('a test without any result is not in that line, and the fewest passes count', () => {
   const cwd = folder();
   const tests = `${healthy} new=late gone=skip`;
@@ -122,7 +128,9 @@ test('a test without any result is not in that line, and the fewest passes count
   const { stdout } = text(tests, ['--max-runs', '3', ...chosen], cwd);
   expect(stdout).toContain('  undecided: s > c > gone (');
   expect(stdout).toContain('    no run gave a result for it\n');
-  expect(stdout).toContain('  undecided: 22 tests\n    no failure in at least 2 runs: each ');
+  expect(stdout).toContain(
+    '  undecided: 22 tests\n    no failure in at least 2 runs: each fails less than 77.6% ',
+  );
 });
 
 test('the budgets of design 5.5', () => {
