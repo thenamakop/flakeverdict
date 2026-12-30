@@ -9,7 +9,7 @@ import { quarantineCommand } from './quarantine.js';
 import { reportCommand } from './report.js';
 import { rerunCommand } from './rerun.js';
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 
 const COMMANDS: Record<string, (args: string[]) => number | Promise<number>> = {
   analyze: analyzeCommand,

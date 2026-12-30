@@ -1,10 +1,10 @@
 # Roadmap
 
-What is not in v0.1.0. Nothing here is promised or dated. The limits of the current version are in [design section 11.7](designs/detection-model.md#117-known-limits) and in the [Action guide](github-action.md#more-limits).
+What is not in v0.1.1. Nothing here is promised or dated. The limits of the current version are in [design section 11.7](designs/detection-model.md#117-known-limits) and in the [Action guide](github-action.md#more-limits).
 
 ## Features
 
-| Idea | Why it is not in v0.1.0 | Where it is discussed |
+| Idea | Why it is not in v0.1.1 | Where it is discussed |
 | --- | --- | --- |
 | `--git` mode: check whether a test or its imports changed between two results | It was meant to keep real regressions from looking like flakiness. Counting failure streaks already does most of that, because a bug and its fix make only one streak | [ADR 0013](adr/0013-leave-out-git-mode.md) |
 | A hint for order-dependent tests, which fail only when the full suite runs | It needs runs of single tests, and `rerun` can't do that for every runner | [Plan 6.7](PLAN.md#67-order-dependence-hint) |
@@ -19,7 +19,7 @@ What is not in v0.1.0. Nothing here is promised or dated. The limits of the curr
 
 ## Smaller things
 
-| Idea | Why it is not in v0.1.0 |
+| Idea | Why it is not in v0.1.1 |
 | --- | --- |
 | A warning when a test name looks like a secret, such as a connection string or a known token format | Names are stored as they are, and masking them would change the test ids. A warning would not |
 | Node 22 | It is left out on purpose: it reaches end of life on 30 April 2027 |

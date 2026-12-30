@@ -2,7 +2,7 @@
 
 **Find the tests that lie.** flakeverdict reads the JUnit XML your test runner already writes, tells a *flaky* test (it passes and fails on the same code) from a *broken* one, says how sure it is, and reruns a test until it is decided or a limit is reached.
 
-> Status: **early.** 0.1.0 is the first release, and behaviour may still change before 1.0.
+> Status: **early.** 0.1.1 is the current release, and behaviour may still change before 1.0.
 
 It is open source, needs no server or database, and works with any test runner that can write JUnit XML:
 

@@ -2,6 +2,27 @@
 
 All notable changes to this project are written down here. The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version numbers follow [Semantic Versioning](https://semver.org/). Before 1.0.0, a minor version may change behaviour.
 
+## [0.1.1]
+
+No status, measured number or file format changed.
+
+### Added
+
+* The first Action run of a job says to turn test retries off, when the report is from Vitest, Jest or pytest (`mode: full`).
+* The command page shows how to quote `{runDir}` in Unix shells, PowerShell and cmd.
+* Files written by 0.1.0 are kept as tests, so that later versions keep reading them ([ADR 0017](docs/adr/0017-read-files-of-earlier-versions.md)).
+* An icon and a colour for the Marketplace.
+
+### Changed
+
+* `rerun` prints one entry for the undecided tests that never failed, when there are more than 20. The text and Markdown output change; JSON, exit codes and the history file do not.
+* The example workflows turn Vitest retries off.
+* The documents name more limits: hidden retries, tests with new random seeds, and projects that rest for weeks.
+
+### Fixed
+
+* When a run wrote no report and the path of the temp folder has a space, `rerun` says that `{runDir}` needs quotes.
+
 ## [0.1.0] - 2026-12-28
 
 The first version.
