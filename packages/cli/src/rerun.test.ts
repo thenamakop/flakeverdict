@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { keyOf, readHistory, readSettings, rerunBudget, shortId } from '@flakeverdict/core';
 import { expect, test } from 'vitest';
@@ -288,4 +288,21 @@ test('a command that can not start ends with 2, and one with no report with 3', 
   const silent = cli(['rerun', '--cmd', 'node -e 0', '--junit', 'r.xml']);
   expect(silent.code).toBe(3);
   expect(silent.stderr).toContain('run 1 wrote no report to r.xml');
+});
+
+test('no report, and a run folder with a space: {runDir} may need quotes', () => {
+  const spaced = join(folder(), 'te mp');
+  mkdirSync(spaced);
+  const env = { TEMP: spaced, TMP: spaced, TMPDIR: spaced };
+  const said = (cmd: string, at = env) =>
+    cli(['rerun', '--cmd', cmd, '--junit', '{runDir}/r.xml'], { env: at }).stderr;
+  const hint =
+    'the path of the run folder has a space, so {runDir} needs quotes around it in --cmd';
+  expect(said('node -e 0 {runDir}')).toContain(`r.xml; ${hint}`);
+  expect(said('node -e 0 "{runDir}"')).toContain(hint);
+  expect(said('node -e 0')).not.toContain('quotes');
+  const plain = folder();
+  expect(said('node -e 0 {runDir}', { TEMP: plain, TMP: plain, TMPDIR: plain })).not.toContain(
+    'quotes',
+  );
 });

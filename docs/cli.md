@@ -21,7 +21,20 @@ flakeverdict rerun --cmd "npx vitest run --reporter=junit --outputFile=junit.xml
 flakeverdict doctor packages/a/junit.xml
 ```
 
-`rerun` counts a report only when the run wrote it, so a fixed path is enough. For a command that needs a new folder each time, `{runDir}` names one. It is put into the command as plain text: put quotes around it if the path of your temp folder has a space.
+`rerun` counts a report only when the run wrote it, so a fixed path is enough. For a command that needs a new folder each time, `{runDir}` names one. It is put into the command as plain text, so put quotes around it if the path of your temp folder has a space. The quotes must reach the command that runs your tests, and how you write them depends on your shell:
+
+```text
+bash, zsh and other Unix shells, and PowerShell 7.3 or later:
+flakeverdict rerun --cmd 'node --test --test-reporter=junit --test-reporter-destination="{runDir}/junit.xml"' --junit "{runDir}/junit.xml"
+
+Windows PowerShell 5.1:
+flakeverdict rerun --cmd 'node --test --test-reporter=junit --test-reporter-destination=\"{runDir}/junit.xml\"' --junit "{runDir}/junit.xml"
+
+cmd:
+flakeverdict rerun --cmd "node --test --test-reporter=junit --test-reporter-destination=\"{runDir}/junit.xml\"" --junit "{runDir}/junit.xml"
+```
+
+`FLAKEVERDICT_RUN_DIR` holds the same path and needs the same quotes where you write it in `--cmd`. It needs none where your test runner's own configuration reads it.
 
 ## Known flaky tests
 

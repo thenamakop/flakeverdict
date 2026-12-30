@@ -391,7 +391,11 @@ export async function rerunCommand(args: string[]): Promise<number> {
           const why = finished.error ?? `${command} (exit ${finished.code})`;
           throw new UsageError(`the command could not be started: ${why}`);
         }
-        throw new InputError(`run ${index} wrote no report to ${patterns.join(' ')}`);
+        const spaced = cmd.includes('{runDir}') && runDir.includes(' ');
+        const hint = spaced
+          ? '; the path of the run folder has a space, so {runDir} needs quotes around it in --cmd'
+          : '';
+        throw new InputError(`run ${index} wrote no report to ${patterns.join(' ')}${hint}`);
       }
       const { job } = await readReports(files, {
         dialect,
