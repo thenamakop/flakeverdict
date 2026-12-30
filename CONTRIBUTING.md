@@ -16,7 +16,7 @@ pnpm test
 pnpm build
 ```
 
-CI runs these on Linux and Windows. One test needs pytest and is skipped without it, and a few run on one operating system only.
+CI runs these on Linux, Windows and macOS. One test needs pytest and is skipped without it, and a few run on one operating system only.
 
 ## Layout
 

@@ -12,6 +12,7 @@ No status, measured number or file format changed.
 * The command page shows how to quote `{runDir}` in Unix shells, PowerShell and cmd.
 * Files written by 0.1.0 are kept as tests, so that later versions keep reading them ([ADR 0017](docs/adr/0017-read-files-of-earlier-versions.md)).
 * An icon and a colour for the Marketplace.
+* CI also runs on macOS.
 
 ### Changed
 
