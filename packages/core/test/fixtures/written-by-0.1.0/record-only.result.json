@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "jobKey": {
+    "workflow": ".github/workflows/ci.yml",
+    "job": "test",
+    "environment": "{\"node\":\"24\"}"
+  },
+  "window": {
+    "records": 1,
+    "runs": 1,
+    "oldRuns": 0,
+    "from": "2026-12-30T20:31:57.638Z",
+    "to": "2026-12-30T20:31:57.638Z"
+  },
+  "settings": {
+    "failureRate": 0.02,
+    "confidence": 0.95,
+    "rerunPassRate": 0.2,
+    "brokenAfter": 3,
+    "suspectStreaks": 3,
+    "massMinFailures": 5,
+    "massShare": 0.2,
+    "recurringRuns": 3,
+    "totalShare": 0.8,
+    "environmentCommits": 3,
+    "clusterRuns": 3,
+    "clusterSimilarity": 0.6,
+    "clusterPairs": 12500000,
+    "windowRuns": 200,
+    "historyMaxBytes": 15000000,
+    "historyMinRuns": 10
+  },
+  "runs": [
+    {
+      "runId": "1001",
+      "runAttempt": 1,
+      "startedAt": "2026-12-30T20:31:57.638Z",
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ],
+  "tests": [
+    {
+      "id": "[\"shop\",\"shop.Cart\",\"computes tax\"]",
+      "status": "insufficient data",
+      "results": 1,
+      "failedResults": 1,
+      "passes": 0,
+      "failures": 1,
+      "streaks": 1,
+      "longestStreak": 1,
+      "changedWithDrift": false,
+      "passesInARow": 0,
+      "failuresInARow": 1,
+      "runsNeeded": 149,
+      "evidence": null,
+      "lastFailure": {
+        "fingerprint": "758c45ac20450c47",
+        "rules": 1
+      },
+      "older": null,
+      "impact": null,
+      "alsoFailsWith": [],
+      "timeline": "f"
+    },
+    {
+      "id": "[\"shop\",\"shop.Cart\",\"pays\"]",
+      "status": "insufficient data",
+      "results": 1,
+      "failedResults": 1,
+      "passes": 0,
+      "failures": 1,
+      "streaks": 1,
+      "longestStreak": 1,
+      "changedWithDrift": false,
+      "passesInARow": 0,
+      "failuresInARow": 1,
+      "runsNeeded": 149,
+      "evidence": null,
+      "lastFailure": {
+        "fingerprint": "6b97f5e8d8624775",
+        "rules": 1
+      },
+      "older": null,
+      "impact": null,
+      "alsoFailsWith": [],
+      "timeline": "f"
+    }
+  ],
+  "counts": {
+    "tests": 6,
+    "noFailureSeen": 3,
+    "noFailureSeenStable": 0,
+    "onlySkipped": 1,
+    "onlyInMassFailures": 0,
+    "byStatus": {
+      "broken": 0,
+      "stable": 0,
+      "flaky": 0,
+      "suspect": 0,
+      "insufficient data": 6
+    },
+    "notTests": 0
+  },
+  "failures": [],
+  "unjudged": [],
+  "failureGroups": [],
+  "massFailures": [],
+  "clusters": [],
+  "environments": [],
+  "ambiguous": [
+    "[\"shop\",\"shop.Cart\",\"lists offers\"]"
+  ],
+  "unstableNames": [],
+  "runProblems": [],
+  "warnings": []
+}

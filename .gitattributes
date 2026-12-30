@@ -10,3 +10,5 @@
 action/dist/** -diff linguist-generated=true
 # Written by Windows PowerShell; its bytes are the point of the test.
 packages/core/test/fixtures/encoding/powershell-5.1.xml binary
+# Written by a released version; no byte of them may change.
+packages/core/test/fixtures/written-by-0.1.0/** -text

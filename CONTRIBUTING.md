@@ -34,5 +34,7 @@ CI runs these on Linux and Windows. One test needs pytest and is skipped without
 * **`action/dist` is committed.** After a change to code that the Action uses, run `pnpm build` and commit the result. CI fails when the two differ.
 * After a change to `packages/core/src/report/page.ts`, run `pnpm generate:page`.
 * A change in behaviour comes with a test that fails without it.
+* **Files of released versions must stay readable.** Never edit a file under `packages/core/test/fixtures/written-by-*/` ([ADR 0017](docs/adr/0017-read-files-of-earlier-versions.md)).
+* The results stored beside them change only with a deliberate change of the detection rules that the changelog names.
 * Text from a report is hostile until escaped: names and messages can hold anything.
 * The `--help` text is also in [docs/cli.md](docs/cli.md), and a test compares the two.

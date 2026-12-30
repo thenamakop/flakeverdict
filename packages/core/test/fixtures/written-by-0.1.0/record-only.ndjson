@@ -1,0 +1,10 @@
+{"v":1,"kind":"record","generation":1,"jobKey":{"workflow":".github/workflows/ci.yml","job":"test","environment":"{\"node\":\"24\"}"},"cutoff":null,"runs":0}
+["shop","shop.Cart","adds an item"]
+["shop","shop.Cart","computes tax"]
+["shop","shop.Cart","empties the cart"]
+["shop","shop.Cart","lists offers"]
+["shop","shop.Cart","pays"]
+["shop","shop.Cart","sends a receipt"]
+["shop","shop.Cart","totals in €"]
+{"list":"032334ce3f0abe2b","bits":"fw=="}
+{"v":1,"recordId":"0c009e0c-b04a-4a55-9f9e-f7dc088296a6","key":{"runId":"1001","runAttempt":1,"jobKey":{"workflow":".github/workflows/ci.yml","job":"test","environment":"{\"node\":\"24\"}"},"shard":null},"source":"ci","commit":{"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","from":"ci-variable"},"localChanges":null,"platform":{"os":"Linux","arch":"X64"},"drift":{"runnerImage":null,"fingerprint":null},"startedAt":"2026-12-30T20:31:57.638Z","jobDurationMs":59363,"testTimeMs":1400,"runProblems":0,"idRules":{"builtin":1,"repository":""},"fingerprintRules":1,"tests":{"kind":"reported","testList":"032334ce3f0abe2b","rows":[{"test":1,"kind":"attempts","attempts":[{"outcome":"failed","fingerprint":"758c45ac20450c47","durationMs":200}],"reported":"failed"},{"test":3,"kind":"ambiguous","outcomes":[{"outcome":"passed","fingerprint":null,"durationMs":200},{"outcome":"failed","fingerprint":"0abfed2911df2017","durationMs":200}]},{"test":4,"kind":"attempts","attempts":[{"outcome":"failed","fingerprint":"6b97f5e8d8624775","durationMs":200}],"reported":"failed"},{"test":5,"kind":"skipped"}]}}

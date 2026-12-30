@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": [
+        "shop",
+        "shop.Cart",
+        "pays"
+      ],
+      "reason": "the payment service is slow",
+      "owner": "sam",
+      "addedAt": "2026-12-30",
+      "expiresAt": "2999-01-01"
+    },
+    {
+      "id": [
+        "shop",
+        "shop.Cart",
+        "totals in €"
+      ],
+      "reason": "rounding, see \"tax\" ticket",
+      "owner": "kim",
+      "addedAt": "2026-12-30",
+      "expiresAt": "2999-06-30"
+    }
+  ]
+}

@@ -1,0 +1,361 @@
+{
+  "schemaVersion": 1,
+  "jobKey": {
+    "workflow": null,
+    "job": null,
+    "environment": "{\"arch\":\"X64\",\"os\":\"Windows\"}"
+  },
+  "window": {
+    "records": 21,
+    "runs": 1,
+    "iterations": 21,
+    "oldRuns": 0,
+    "from": "2026-12-30T20:32:53.676Z",
+    "to": "2026-12-30T20:32:56.646Z"
+  },
+  "settings": {
+    "failureRate": 0.02,
+    "confidence": 0.95,
+    "rerunPassRate": 0.2,
+    "brokenAfter": 3,
+    "suspectStreaks": 3,
+    "massMinFailures": 5,
+    "massShare": 0.2,
+    "recurringRuns": 3,
+    "totalShare": 0.8,
+    "environmentCommits": 3,
+    "clusterRuns": 3,
+    "clusterSimilarity": 0.6,
+    "clusterPairs": 12500000,
+    "windowRuns": 200,
+    "historyMaxBytes": 15000000,
+    "historyMinRuns": 10
+  },
+  "runs": [
+    {
+      "runId": "rerun-4b9f69e6-8068-4b28-95c9-d5ca75df4bf8",
+      "runAttempt": 1,
+      "startedAt": "2026-12-30T20:32:53.676Z",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "runId": "rerun-4b9f69e6-8068-4b28-95c9-d5ca75df4bf8",
+      "runAttempt": 2,
+      "startedAt": "2026-12-30T20:32:53.839Z",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "runId": "rerun-4b9f69e6-8068-4b28-95c9-d5ca75df4bf8",
+      "runAttempt": 3,
+      "startedAt": "2026-12-30T20:32:53.972Z",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "runId": "rerun-4b9f69e6-8068-4b28-95c9-d5ca75df4bf8",
+      "runAttempt": 4,
+      "startedAt": "2026-12-30T20:32:54.127Z",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "runId": "rerun-4b9f69e6-8068-4b28-95c9-d5ca75df4bf8",
+      "runAttempt": 5,
+      "startedAt": "2026-12-30T20:32:54.267Z",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "runId": "rerun-4b9f69e6-8068-4b28-95c9-d5ca75df4bf8",
+      "runAttempt": 6,
+      "startedAt": "2026-12-30T20:32:54.407Z",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "runId": "rerun-4b9f69e6-8068-4b28-95c9-d5ca75df4bf8",
+      "runAttempt": 7,
+      "startedAt": "2026-12-30T20:32:54.561Z",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "runId": "rerun-4b9f69e6-8068-4b28-95c9-d5ca75df4bf8",
+      "runAttempt": 8,
+      "startedAt": "2026-12-30T20:32:54.717Z",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "runId": "rerun-4b9f69e6-8068-4b28-95c9-d5ca75df4bf8",
+      "runAttempt": 9,
+      "startedAt": "2026-12-30T20:32:54.859Z",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "runId": "rerun-4b9f69e6-8068-4b28-95c9-d5ca75df4bf8",
+      "runAttempt": 10,
+      "startedAt": "2026-12-30T20:32:54.985Z",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "runId": "rerun-4b9f69e6-8068-4b28-95c9-d5ca75df4bf8",
+      "runAttempt": 11,
+      "startedAt": "2026-12-30T20:32:55.123Z",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "runId": "rerun-4b9f69e6-8068-4b28-95c9-d5ca75df4bf8",
+      "runAttempt": 12,
+      "startedAt": "2026-12-30T20:32:55.279Z",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "runId": "rerun-4b9f69e6-8068-4b28-95c9-d5ca75df4bf8",
+      "runAttempt": 13,
+      "startedAt": "2026-12-30T20:32:55.437Z",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "runId": "rerun-4b9f69e6-8068-4b28-95c9-d5ca75df4bf8",
+      "runAttempt": 14,
+      "startedAt": "2026-12-30T20:32:55.594Z",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "runId": "rerun-4b9f69e6-8068-4b28-95c9-d5ca75df4bf8",
+      "runAttempt": 15,
+      "startedAt": "2026-12-30T20:32:55.735Z",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "runId": "rerun-4b9f69e6-8068-4b28-95c9-d5ca75df4bf8",
+      "runAttempt": 16,
+      "startedAt": "2026-12-30T20:32:55.877Z",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "runId": "rerun-4b9f69e6-8068-4b28-95c9-d5ca75df4bf8",
+      "runAttempt": 17,
+      "startedAt": "2026-12-30T20:32:56.035Z",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "runId": "rerun-4b9f69e6-8068-4b28-95c9-d5ca75df4bf8",
+      "runAttempt": 18,
+      "startedAt": "2026-12-30T20:32:56.177Z",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "runId": "rerun-4b9f69e6-8068-4b28-95c9-d5ca75df4bf8",
+      "runAttempt": 19,
+      "startedAt": "2026-12-30T20:32:56.334Z",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "runId": "rerun-4b9f69e6-8068-4b28-95c9-d5ca75df4bf8",
+      "runAttempt": 20,
+      "startedAt": "2026-12-30T20:32:56.488Z",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "runId": "rerun-4b9f69e6-8068-4b28-95c9-d5ca75df4bf8",
+      "runAttempt": 21,
+      "startedAt": "2026-12-30T20:32:56.646Z",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ],
+  "tests": [
+    {
+      "id": "[\"shop\",\"shop.Cart\",\"totals in €\"]",
+      "status": "flaky",
+      "results": 21,
+      "failedResults": 1,
+      "passes": 20,
+      "failures": 1,
+      "streaks": 1,
+      "longestStreak": 1,
+      "changedWithDrift": false,
+      "passesInARow": 18,
+      "failuresInARow": 0,
+      "runsNeeded": 131,
+      "evidence": {
+        "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "date": "2026-12-30T20:32:53.972Z",
+        "fingerprints": [
+          {
+            "fingerprint": "e5f4b83da350da02",
+            "rules": 1
+          }
+        ],
+        "passesSince": 18,
+        "driftChecked": true
+      },
+      "lastFailure": {
+        "fingerprint": "e5f4b83da350da02",
+        "rules": 1
+      },
+      "older": null,
+      "impact": {
+        "minutesPerWeek": 0.0033333333333333335,
+        "lostRuns": 0,
+        "absorbed": 1,
+        "notes": [
+          "retry time estimated"
+        ],
+        "environments": [
+          "{\"arch\":\"X64\",\"os\":\"Windows\"}"
+        ]
+      },
+      "alsoFailsWith": [],
+      "timeline": "ppbpppppppppppppppppp"
+    },
+    {
+      "id": "[\"shop\",\"shop.Cart\",\"computes tax\"]",
+      "status": "flaky",
+      "results": 21,
+      "failedResults": 3,
+      "passes": 18,
+      "failures": 3,
+      "streaks": 1,
+      "longestStreak": 3,
+      "changedWithDrift": false,
+      "passesInARow": 12,
+      "failuresInARow": 0,
+      "runsNeeded": 137,
+      "evidence": {
+        "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "date": "2026-12-30T20:32:54.859Z",
+        "fingerprints": [
+          {
+            "fingerprint": "758c45ac20450c47",
+            "rules": 1
+          }
+        ],
+        "passesSince": 12,
+        "driftChecked": true
+      },
+      "lastFailure": {
+        "fingerprint": "758c45ac20450c47",
+        "rules": 1
+      },
+      "older": null,
+      "impact": {
+        "minutesPerWeek": 0,
+        "lostRuns": 0,
+        "absorbed": 0,
+        "notes": [],
+        "environments": [
+          "{\"arch\":\"X64\",\"os\":\"Windows\"}"
+        ]
+      },
+      "alsoFailsWith": [],
+      "timeline": "ppppppfffpppppppppppp"
+    },
+    {
+      "id": "[\"shop\",\"shop.Cart\",\"empties the cart\"]",
+      "status": "flaky",
+      "results": 21,
+      "failedResults": 1,
+      "passes": 20,
+      "failures": 1,
+      "streaks": 1,
+      "longestStreak": 1,
+      "changedWithDrift": false,
+      "passesInARow": 19,
+      "failuresInARow": 0,
+      "runsNeeded": 130,
+      "evidence": {
+        "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "date": "2026-12-30T20:32:53.839Z",
+        "fingerprints": [
+          {
+            "fingerprint": "26b048550500d9df",
+            "rules": 1
+          }
+        ],
+        "passesSince": 19,
+        "driftChecked": true
+      },
+      "lastFailure": {
+        "fingerprint": "26b048550500d9df",
+        "rules": 1
+      },
+      "older": null,
+      "impact": {
+        "minutesPerWeek": 0,
+        "lostRuns": 0,
+        "absorbed": 0,
+        "notes": [],
+        "environments": [
+          "{\"arch\":\"X64\",\"os\":\"Windows\"}"
+        ]
+      },
+      "alsoFailsWith": [],
+      "timeline": "pfppppppppppppppppppp"
+    },
+    {
+      "id": "[\"shop\",\"shop.Cart\",\"pays\"]",
+      "status": "flaky",
+      "results": 21,
+      "failedResults": 3,
+      "passes": 18,
+      "failures": 3,
+      "streaks": 3,
+      "longestStreak": 1,
+      "changedWithDrift": false,
+      "passesInARow": 0,
+      "failuresInARow": 1,
+      "runsNeeded": 149,
+      "evidence": {
+        "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "date": "2026-12-30T20:32:56.646Z",
+        "fingerprints": [
+          {
+            "fingerprint": "6b97f5e8d8624775",
+            "rules": 1
+          }
+        ],
+        "passesSince": 0,
+        "driftChecked": true
+      },
+      "lastFailure": {
+        "fingerprint": "6b97f5e8d8624775",
+        "rules": 1
+      },
+      "older": null,
+      "impact": {
+        "minutesPerWeek": 0,
+        "lostRuns": 0,
+        "absorbed": 0,
+        "notes": [],
+        "environments": [
+          "{\"arch\":\"X64\",\"os\":\"Windows\"}"
+        ]
+      },
+      "alsoFailsWith": [],
+      "timeline": "ppppppfppppppfppppppf"
+    }
+  ],
+  "counts": {
+    "tests": 6,
+    "noFailureSeen": 1,
+    "noFailureSeenStable": 0,
+    "onlySkipped": 1,
+    "onlyInMassFailures": 0,
+    "byStatus": {
+      "broken": 0,
+      "stable": 0,
+      "flaky": 4,
+      "suspect": 0,
+      "insufficient data": 2
+    },
+    "notTests": 0
+  },
+  "failures": [],
+  "unjudged": [],
+  "failureGroups": [],
+  "massFailures": [],
+  "clusters": [],
+  "environments": [],
+  "ambiguous": [
+    "[\"shop\",\"shop.Cart\",\"lists offers\"]"
+  ],
+  "unstableNames": [],
+  "runProblems": [],
+  "warnings": []
+}
