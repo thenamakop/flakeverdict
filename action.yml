@@ -67,6 +67,9 @@ outputs:
     description: saved (a history was uploaded), record-only (only the results of this run were uploaded) or not-saved. Empty when the step stopped before that.
   gate-result:
     description: In mode gate, why it ended as it did, such as tests-passed, not-quarantined or quarantined. Empty in the other modes.
+branding:
+  icon: check-circle
+  color: green
 runs:
   using: node24
   main: action/dist/index.js
