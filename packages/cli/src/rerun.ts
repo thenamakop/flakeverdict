@@ -122,10 +122,9 @@ const LONGEST_NAME = 1000;
 
 function explain(one: Decision, runMs: number, settings: Settings): string[] {
   const { confidence, rerunPassRate } = settings;
-  const sure = `at ${Number((confidence * 100).toFixed(2))}% confidence`;
   if (one.state === 'flaky') return [`passed and failed: failed on run ${one.failedOnRun}`];
   if (one.state === 'fails-every-time') return [`failed all ${one.failures} runs`];
-  const none = `no failure in ${one.passes} runs: fails less than ${percent(upperLimit(one.passes, confidence))} of the time here, ${sure}`;
+  const none = `no failure in ${one.passes} runs: fails less than ${percent(upperLimit(one.passes, confidence))} of the time here, ${sure(confidence)}`;
   if (one.state === 'not-reproduced') return [none];
   const needed =
     one.failures > 0
@@ -142,6 +141,21 @@ const LABELS: Record<RerunState, string> = {
   undecided: 'undecided',
   'not-reproduced': 'not reproduced here',
 };
+
+const sure = (confidence: number): string =>
+  `at ${Number((confidence * 100).toFixed(2))}% confidence`;
+
+/** One entry for undecided tests that passed and never failed. What it says holds for each. */
+function together(tests: readonly Decision[], runMs: number, { confidence }: Settings): string[] {
+  // Not spread into Math.min: a suite can have more tests than a call takes arguments.
+  const fewest = tests.reduce((least, t) => Math.min(least, t.passes), Number.MAX_SAFE_INTEGER);
+  const needed = tests.reduce((most, t) => Math.max(most, t.budget - t.passes), 0);
+  const runs = tests.some((t) => t.passes !== fewest) ? `at least ${fewest}` : `${fewest}`;
+  return [
+    `no failure in ${runs} runs: each fails less than ${percent(upperLimit(fewest, confidence))} of the time here, ${sure(confidence)}`,
+    `to finish: ${needed} more runs, about ${spoken(needed * runMs)}`,
+  ];
+}
 
 function written(summary: Summary, settings: Settings, markdown: boolean): string {
   const open = summary.tests.filter((t) => t.state === 'undecided').length;
@@ -162,7 +176,16 @@ function written(summary: Summary, settings: Settings, markdown: boolean): strin
     return `${markdown ? codeSpan(text) : forTerminal(text)} (${shortId(id)})`;
   };
   for (const [state, label] of Object.entries(LABELS)) {
-    const tests = summary.tests.filter((t) => t.state === state);
+    let tests = summary.tests.filter((t) => t.state === state);
+    let healthy: Decision[] = [];
+    if (state === 'undecided') {
+      // Those with a failure come first.
+      tests.sort((a, b) => Math.sign(b.failures) - Math.sign(a.failures));
+      const never = (t: Decision) => t.failures === 0 && t.passes > 0;
+      healthy = tests.filter(never);
+      if (healthy.length > LISTED) tests = tests.filter((t) => !never(t));
+      else healthy = [];
+    }
     // Thousands of tests that simply passed are one line.
     if (state === 'not-reproduced' && tests.length > LISTED) {
       lines.push(`${bullet}${tests.length} tests not reproduced here`);
@@ -173,6 +196,10 @@ function written(summary: Summary, settings: Settings, markdown: boolean): strin
       for (const line of explain(one, summary.runMs, settings)) lines.push(`${detail}${line}`);
     }
     if (tests.length > LISTED) lines.push(`  and ${tests.length - LISTED} more ${label}`);
+    if (healthy.length > 0) {
+      lines.push(`${bullet}${label}: ${healthy.length} tests`);
+      for (const line of together(healthy, summary.runMs, settings)) lines.push(`${detail}${line}`);
+    }
   }
   const { notJudged } = summary;
   for (const id of notJudged.slice(0, LISTED)) {

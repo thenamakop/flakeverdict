@@ -1,5 +1,6 @@
 // A test command with fixed outcomes: node seeded.mjs <report> <run number> [name=rule...]
-// A rule is `pass`, `fail`, `third` (fails on every third run) or `retry` (fails, then passes).
+// A rule is `pass`, `fail`, `third` (fails on every third run), `retry` (fails, then passes),
+// `late` (passes, and is not there on run 1) or `skip`.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
@@ -10,8 +11,11 @@ const inside = {
   fail: failure,
   third: Number(run) % 3 === 0 ? failure : '',
   retry: '<flakyFailure type="Error" message="expected 1 to be 2"/>',
+  late: '',
+  skip: '<skipped/>',
 };
-const cases = tests.map((test) => {
+const there = tests.filter((test) => !(run === '1' && test.endsWith('=late')));
+const cases = there.map((test) => {
   const [name, rule] = test.split('=');
   return `<testcase classname="c" name="${name}">${inside[rule]}</testcase>`;
 });

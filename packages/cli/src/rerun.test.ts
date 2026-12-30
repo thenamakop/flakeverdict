@@ -91,6 +91,40 @@ test('--max-runs stops with 4 and says what is open', () => {
   expect(stdout).toContain('to finish: 108 more runs, about ');
 });
 
+// More than 20 of them, so that they are one entry.
+const healthy = Array.from({ length: 21 }, (_, i) => `ok${i}=pass`).join(' ');
+const text = (tests: string, args: string[], cwd = folder()) =>
+  cli(['rerun', '--cmd', seeded(tests), '--junit', '{runDir}/r.xml', ...args], { cwd });
+
+test('undecided tests that never failed are one entry, after those that failed', () => {
+  const { code, stdout } = text(`${healthy} bad=fail`, ['--max-runs', '2']);
+  expect(code).toBe(4);
+  const lines = stdout.trimEnd().split('\n');
+  expect(lines.slice(1)).toEqual([
+    expect.stringMatching(/^ {2}undecided: s > c > bad \(/),
+    '    failed all 2 runs so far',
+    expect.stringMatching(/^ {4}to finish: 12 more runs, about /),
+    '  undecided: 21 tests',
+    '    no failure in 2 runs: each fails less than 77.6% of the time here, at 95% confidence',
+    expect.stringMatching(/^ {4}to finish: 147 more runs, about /),
+  ]);
+  const md = text(healthy, ['--max-runs', '2', '--format', 'md']);
+  expect(md.stdout).toContain('- undecided: 21 tests\n  - no failure in 2 runs: ');
+});
+
+test('a test without any result is not in that line, and the fewest passes count', () => {
+  const cwd = folder();
+  const tests = `${healthy} new=late gone=skip`;
+  // `new` is not there on run 1: a first call puts both in the history, so that --test knows them.
+  text(tests, ['--max-runs', '2'], cwd);
+  const names = [...Array.from({ length: 21 }, (_, i) => `ok${i}`), 'new', 'gone'];
+  const chosen = names.flatMap((name) => ['--test', idOf(name)]);
+  const { stdout } = text(tests, ['--max-runs', '3', ...chosen], cwd);
+  expect(stdout).toContain('  undecided: s > c > gone (');
+  expect(stdout).toContain('    no run gave a result for it\n');
+  expect(stdout).toContain('  undecided: 22 tests\n    no failure in at least 2 runs: each ');
+});
+
 test('the budgets of design 5.5', () => {
   const settings = readSettings();
   expect([
