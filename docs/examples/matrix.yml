@@ -30,7 +30,8 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - run: npx vitest run --reporter=default --reporter=junit --outputFile=junit.xml
+      # No retries, so that each failure is in the report. A retry set on one test still applies.
+      - run: npx vitest run --retry=0 --reporter=default --reporter=junit --outputFile=junit.xml
       - uses: thenamakop/flakeverdict@<full commit SHA>
         if: ${{ !cancelled() }}
         with:

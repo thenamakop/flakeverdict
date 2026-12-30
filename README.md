@@ -91,7 +91,8 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - run: npx vitest run --reporter=default --reporter=junit --outputFile=junit.xml
+      # No retries, so that each failure is in the report. A retry set on one test still applies.
+      - run: npx vitest run --retry=0 --reporter=default --reporter=junit --outputFile=junit.xml
       # Also after failed tests: those are the runs that say the most.
       - uses: thenamakop/flakeverdict@<full commit SHA>
         if: ${{ !cancelled() }}
@@ -154,7 +155,7 @@ The core rule: if the same test both passed and failed on the same commit, it is
 * **A pull request from a fork gets no comment,** only the job summary.
 * **In a matrix, use one report job.** A test job that never ran its `collect` step may go unnoticed.
 * **Merge queues and pull requests from forks were not tried** on real GitHub.
-* **pytest-rerunfailures:** its reports don't say why a test was rerun, so flakeverdict treats rerun tests as ambiguous and can't classify them. Turn reruns off for the runs flakeverdict reads, and get evidence from CI job re-runs ("Re-run failed jobs" on GitHub) or `flakeverdict rerun` instead.
+* **Turn retries off in the runs that flakeverdict reads,** in Vitest, Jest and pytest: their reports leave out the failed attempts, so a test that failed and then passed on a retry looks like a plain pass. With pytest-rerunfailures, a rerun test shows up more than once and nothing says why, so flakeverdict treats it as ambiguous and can't classify it. For evidence, use CI job re-runs ("Re-run failed jobs" on GitHub) or `flakeverdict rerun`.
 * **`gate`, `quarantine` and the history need git,** 2.38 or later.
 
 More limits: [the Action](https://github.com/thenamakop/flakeverdict/blob/master/docs/github-action.md#more-limits), [the command line](https://github.com/thenamakop/flakeverdict/blob/master/docs/cli.md) and [design section 11.7](https://github.com/thenamakop/flakeverdict/blob/master/docs/designs/detection-model.md#117-known-limits).

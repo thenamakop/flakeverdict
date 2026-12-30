@@ -32,9 +32,10 @@ jobs:
         run: git fetch --no-tags --depth=1 origin "$BASE"
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
+      # No retries, so that each failure is in the report. A retry set on one test still applies.
       - id: test
         continue-on-error: true # gate decides how the job ends
-        run: npx vitest run --reporter=default --reporter=junit --outputFile=junit.xml
+        run: npx vitest run --retry=0 --reporter=default --reporter=junit --outputFile=junit.xml
       - uses: thenamakop/flakeverdict@<full commit SHA>
         if: ${{ !cancelled() }}
         with:

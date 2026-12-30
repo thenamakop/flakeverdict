@@ -48,6 +48,11 @@ import type { Inputs } from './inputs.js';
 import { type Job, readJob, runStats } from './record.js';
 import type { Deps } from './run.js';
 
+/** Runners whose reports do not show what failed before a retry passed (design 3.3). */
+const HIDING = new Set(['vitest', 'jest', 'pytest']);
+const RETRY_HINT =
+  'turn off test retries in the runs that flakeverdict reads: a report from Vitest, Jest or pytest does not show that a test failed before a retry passed';
+
 /** Results were reported, and nothing outside the tests failed. */
 const passedAll = (records: readonly NewRecord[]): boolean =>
   records.every(({ record }) => record.tests.kind === 'reported' && record.runProblems === 0);
@@ -292,6 +297,8 @@ async function publish(
     passing: boolean;
     /** A report job read what every test job sent, so it knows which sent nothing. */
     allSent?: boolean;
+    /** A report is from a runner that can hide retries. Only `mode: full` knows. */
+    retries?: boolean;
   },
 ): Promise<void> {
   const { deps, inputs } = step;
@@ -366,6 +373,11 @@ async function publish(
     const link = await uploadReport(step, reports, [...(extra.notes ?? []), ...plain], size);
     if (link) notes.push(link);
   }
+  // Said on a first run only. It is advice, so it makes no warning.
+  if (extra.retries && said.has('no history yet')) {
+    deps.io.info(RETRY_HINT);
+    notes.push(RETRY_HINT);
+  }
   // Last, so that whatever went wrong before it can be said at its top.
   await deps.io.summary(renderMarkdown(reports, 'summary', notes));
 }
@@ -423,6 +435,7 @@ export async function full(step: Step): Promise<void> {
     shown: () => shownWith(job.read, job.display, aliasMap(config.aliases)),
     failed: readable ? failedTests(step, [job.display]) : null,
     problems,
+    retries: job.read.job.reports.some((report) => HIDING.has(report.dialect)),
     passing: readable && complete && inputs.job.status === 'success' && passedAll([job.record]),
   });
 }

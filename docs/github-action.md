@@ -105,7 +105,7 @@ The page needs no network. Its policy lets no other script run.
 
 The [README](../README.md#limits) has the main ones. Also:
 
-* Vitest, Jest and pytest do not write the earlier attempts of a retried test into their reports. To get evidence from a re-run, re-run the failed jobs.
+* Vitest, Jest and pytest do not write the earlier attempts of a retried test into their reports. Turn retries off in the runs flakeverdict reads. To get evidence from a re-run, re-run the failed jobs. The first run of a job in `mode: full` says this in its summary; a matrix does not.
 * GitHub allows the workflow token 1,000 API requests per hour for the whole repository. A large matrix without a report job can use them up. Runs then continue without history.
 * `gate` proves only that a report was written during this job, not that the test step of this job wrote it.
 * GitHub Enterprise Server was not tried.

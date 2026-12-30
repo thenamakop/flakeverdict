@@ -129,6 +129,25 @@ describe('mode: full', () => {
     expect(said).toContain('no history yet');
   });
 
+  test.each(['vitest', 'jest', 'pytest'])(
+    'a first run of a %s report says to turn retries off, in the summary and without a warning',
+    async (dialect) => {
+      const first = await step({ inputs: { dialect } });
+      // No record is there, so the summary leaves "no history yet" to its first line.
+      expect(first.summary).toContain('no history yet, environment');
+      expect(first.summary).toContain('turn off test retries');
+      expect(first.infos.join('\n')).toContain('turn off test retries');
+      expect(first.warnings.join('\n')).not.toContain('retries');
+      const next = await step({ id: 2, inputs: { dialect } });
+      expect(next.summary).not.toContain('turn off test retries');
+    },
+  );
+
+  test('a report of another runner gets no word about retries', async () => {
+    const { summary, said } = await step();
+    expect(`${summary}${said}`).not.toContain('turn off test retries');
+  });
+
   test('the next run reads it, and then a count of 0 is a count', async () => {
     await step();
     const { outputs, summary } = await step({ id: 2 });
