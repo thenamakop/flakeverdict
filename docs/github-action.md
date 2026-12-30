@@ -77,6 +77,13 @@ Problems with the history never fail a job. The job summary says what happened.
 
 A test is shown as flaky when it both passed and failed on one commit. Ordinary pushes rarely run one commit twice. A scheduled run of the unchanged default branch does. It also uploads a fresh history, so a quiet project does not lose it after 14 days.
 
+### Projects that rest for weeks
+
+The history lives in artifacts, which expire after `retention-days`. When no trusted run has saved one for longer than that, the next run starts fresh. Keep the nightly run, or raise `retention-days`:
+
+* **The nightly run** can stop by itself: in a public repository, GitHub [disables scheduled workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) after 60 days without repository activity.
+* **`retention-days`** can be [at most 90 in a public repository and 400 in a private one](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization). A setting of the repository or the organization can set a lower limit.
+
 ## The pull request comment
 
 On a pull request, a comment is written when a test failed, or when a retry absorbed a failure. Once it exists, it is updated, and says "all tests passing in the latest run" when that is so. Each workflow and job that reports keeps its own comment. It holds no failure messages.

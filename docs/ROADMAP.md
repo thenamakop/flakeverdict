@@ -15,6 +15,15 @@ What is not in v0.1.0. Nothing here is promised or dated. The limits of the curr
 
 **Keep the results of attempt 1 in the Actions cache.** "Re-run all jobs" removes what the first attempt uploaded, so a test that failed and then passed on one commit is not found. A cache entry would survive the re-run. Before anything is built: can a cache entry be trusted like an artifact? History is only taken from runs that GitHub says are trusted ([design 8.3](designs/detection-model.md#83-which-histories-are-read)). A cache entry names no run, and a pull request can write entries of its own branch. It would have to be read only as evidence of the same run, never as history, or not at all.
 
+**Report repeated outages as one item.** When the same large group of tests fails together and passes again, for the third time, each of them is accused. That finds a flaky fixture that they share, and it is wrong for an outage. One item that says "these tests keep failing together", without a status for each test, would cover both. Before anything is built: the benchmark has to tell the two apart (see below).
+
+## Smaller things
+
+| Idea | Why it is not in v0.1.0 |
+| --- | --- |
+| A warning when a test name looks like a secret, such as a connection string or a known token format | Names are stored as they are, and masking them would change the test ids. A warning would not |
+| Node 22 | It is left out on purpose: it reaches end of life on 30 April 2027 |
+
 ## Shortcuts in the code
 
 Each has a `TODO:` comment at its place, which says what would replace it.
