@@ -113,9 +113,10 @@ test('undecided tests that never failed are one entry, after those that failed',
 });
 
 test('a test with a failure comes first also when all are listed on their own', () => {
-  const { stdout } = text('ok=pass bad=fail', ['--max-runs', '2']);
-  expect(stdout.indexOf('s > c > bad')).toBeLessThan(stdout.indexOf('s > c > ok'));
+  // By name, the failing one is last.
+  const { stdout } = text('ok=pass zz=fail', ['--max-runs', '2']);
   expect(stdout).toContain('s > c > ok');
+  expect(stdout.indexOf('s > c > zz')).toBeLessThan(stdout.indexOf('s > c > ok'));
 });
 
 test('a test without any result is not in that line, and the fewest passes count', () => {
