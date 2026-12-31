@@ -114,11 +114,14 @@ function quarantineItems({ entries, today }: NonNullable<Shown['quarantine']>): 
 export const shortId = (id: string): string =>
   createHash('sha256').update(id).digest('hex').slice(0, 12);
 
+/** A nested suite, or a Playwright project, as people read it. */
+const nested = (part: string): string => part.replaceAll(SUITE_SEPARATOR, ' > ');
+
 export function testName(id: string): Name {
   const [suite, classname, name] = JSON.parse(id) as [string, string, string];
   const parts = [suite, classname === suite ? '' : classname, name]
     .filter((part) => part !== '')
-    .map((part) => part.replaceAll(SUITE_SEPARATOR, ' > '));
+    .map(nested);
   return { name: parts.join(' > '), short: shortId(id) };
 }
 
@@ -187,7 +190,7 @@ function groupItems(report: Report): Item[] {
     const { tests, runs, since, common } = group;
     const { suite, classname, fingerprint } = common;
     const shared: [string, string | undefined][] = [
-      [', in suite ', suite],
+      [', in suite ', suite && nested(suite)],
       [', class ', classname === suite ? undefined : classname],
       [', same error ', fingerprint],
     ];

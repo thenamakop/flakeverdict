@@ -473,6 +473,12 @@ describe('a group of tests', () => {
     expect(grouped(59, numbered(5)).report.groups).toHaveLength(59);
   });
 
+  test('writes a nested suite as the names of the tests do', () => {
+    const report = grouped(1, ['a', 'b', 'c', 'd', 'e'], { suite: 'a.spec.ts\u001fchromium' });
+    expect(renderTerminal(report)).toContain('in suite a.spec.ts > chromium');
+    expect(renderMarkdown(report)).toContain('in suite <code>a.spec.ts &gt; chromium</code>');
+  });
+
   test('keeps hostile names inside code, and marks what hides', () => {
     const common = { suite: '</code></summary><img src=x>', fingerprint: '@octocat #1' };
     for (const names of [NAMES.slice(0, 12), NAMES.slice(12)]) {
