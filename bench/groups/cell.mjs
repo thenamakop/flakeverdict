@@ -17,13 +17,14 @@ import { SCENARIOS } from './table.mjs';
 const nameOf = (id) => JSON.parse(id)[2];
 
 /**
- * For each rate, how many draws failed and how many there were: step 5 holds them against the
- * rate. Only shape (a) is counted, where each commit is drawn once. A scenario with the draws of
- * another one counts only what differs.
+ * For each rate, how many draws failed and how many there were, to hold them against the rate.
+ * Each draw counts once over the shapes: the first run of each commit in (a), and the second run
+ * in (c). Shape (b) has no draw of its own. A scenario with the draws of another one counts only
+ * what differs.
  */
-function sharesOf(plan) {
+export function sharesOf(plan) {
   const counts = {};
-  if (plan.shape !== 'a') return counts;
+  if (plan.shape === 'b') return counts;
   const { drawsAs, group, bursts } = plan.scenario;
   const add = (key, failed) => {
     counts[key] ??= [0, 0];
@@ -31,7 +32,8 @@ function sharesOf(plan) {
     counts[key][1]++;
   };
   const members = plan.roles.flatMap((role, i) => (role.group && !role.rate ? [i] : []));
-  plan.records.forEach((_, at) => {
+  plan.records.forEach((record, at) => {
+    if (plan.shape === 'c' && record.draw === 1) return;
     const factor = burstAt(plan, at + 1);
     if (bursts) add(`burst ${bursts.chance}`, factor > 1);
     if (drawsAs && factor === 1) return;

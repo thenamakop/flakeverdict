@@ -139,6 +139,22 @@ describe('shares', () => {
 });
 
 describe('tables', () => {
+  it('counts the seeds with an accused test at record 200 and at any record', () => {
+    const [name] = [...truthOf(named('repeat-small'), 1, 'b').labels].find(([, l]) => l.outage);
+    const once = { name, status: 'stable', failed: 1, flaky: 30, suspect: '', broken: '' };
+    const cell = {
+      scenario: 'repeat-small',
+      shape: 'b',
+      seed: 1,
+      tests: [once],
+      items: [],
+      verdicts: {},
+    };
+    const made = tables([cell])['outage.md'];
+    expect(made).toContain('| Seeds with one or more at record 200 | at any record |');
+    expect(made).toMatch(/\| 0 of 1 \| 1 of 1 \|$/m);
+  });
+
   it('refuses cells whose seeds are not of one group', () => {
     const cell = (seed) => ({ scenario: 'quiet', shape: 'b', seed, tests: [], items: [] });
     expect(() => tables([cell(1), cell(301)])).toThrow(/one group/);

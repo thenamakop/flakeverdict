@@ -11,7 +11,7 @@ import { parseArgs, promisify } from 'node:util';
 import { Refusal } from '../lib/schedule.mjs';
 import { inParallel } from '../lib/store.mjs';
 import { binomialTails, tables } from './score.mjs';
-import { seedsOf } from './seeds.mjs';
+import { frozenSettings, once, seedsOf } from './seeds.mjs';
 import { SCENARIOS } from './table.mjs';
 
 const FREE = 10e9;
@@ -73,25 +73,31 @@ function asked() {
     const found = text?.split(',') ?? all;
     const wrong = found.find((one) => !all.includes(one));
     if (wrong !== undefined) throw new Refusal(`no ${what} is called ${wrong}`);
+    once(`--${what}`, found);
     return found;
   };
+  const half = Math.max(1, Math.floor(availableParallelism() / 2));
+  const concurrency = Number(values.concurrency ?? half);
+  if (!(Number.isInteger(concurrency) && concurrency >= 1)) {
+    throw new Refusal('--concurrency needs a whole number of 1 or more');
+  }
   const names = SCENARIOS.map((s) => s.name);
   return {
     group,
     seeds,
-    settings: frozen ? JSON.parse(frozen) : {},
+    settings: frozen === null ? {} : frozenSettings(frozen),
     scenarios: list(values.scenario, names, 'scenario'),
     shapes: list(values.shape, ['a', 'b', 'c'], 'shape'),
     recordsOnly: values['records-only'],
     // The tables of a whole group are tracked. Anything else stays with its raw output.
     whole: !(values.seeds || values.scenario || values.shape || values.out),
     out: resolve(values.out ?? join(here, '..', 'results', 'groups', group)),
-    concurrency: Number(values.concurrency ?? Math.floor(availableParallelism() / 2)),
+    concurrency,
   };
 }
 
 /** Each rate against its draws, over all cells. */
-function shareTable(cells) {
+export function shareTable(cells) {
   const counts = new Map();
   for (const { shares } of cells) {
     for (const [key, [failed, trials]] of Object.entries(shares)) {
@@ -163,10 +169,10 @@ async function main() {
   writeFileSync(join(out, 'hashes.txt'), `${hashes.sort().join('\n')}\n`);
   const shares = shareTable(read);
   writeFileSync(join(out, 'shares.md'), shares.text);
+  const checked = read.some((c) => Object.keys(c.shares).length > 0);
+  const near = checked ? 'every share of failures is near its rate' : 'no share was checked';
   console.log(
-    shares.outside.length === 0
-      ? 'every share of failures is near its rate'
-      : `shares far from their rate: ${shares.outside.join(', ')}`,
+    shares.outside.length === 0 ? near : `shares far from their rate: ${shares.outside.join(', ')}`,
   );
   if (!recordsOnly) {
     const to = run.whole ? join(here, '..', 'tables', 'groups', group) : join(out, 'tables');

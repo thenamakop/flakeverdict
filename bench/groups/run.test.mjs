@@ -4,9 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readSettings } from '../../packages/core/dist/analyze/settings.js';
 import { runCell } from './cell.mjs';
 import { diskProblem } from './run.mjs';
-import { SEEDS, seedsOf } from './seeds.mjs';
+import { frozenSettings, SEEDS, seedsOf } from './seeds.mjs';
 
 const RUN = fileURLToPath(new URL('./run.mjs', import.meta.url));
 
@@ -47,6 +48,49 @@ describe('which seeds may run', () => {
   });
 });
 
+describe('what a run refuses', () => {
+  // Into a folder of its own, so that a run which goes ahead anyway touches no tracked table.
+  const small = (...args) =>
+    run('--group', 'settings', '--out', join(folder, 'small'), '--records-only', ...args);
+
+  it('refuses a seed, scenario or shape named twice, which would count a history twice', () => {
+    for (const args of [
+      ['--seeds', '1,1', '--scenario', 'quiet', '--shape', 'b'],
+      ['--seeds', '1', '--scenario', 'quiet,quiet', '--shape', 'b'],
+      ['--seeds', '1', '--scenario', 'quiet', '--shape', 'b,b'],
+    ]) {
+      const { status, stderr } = small(...args);
+      expect(status).toBe(2);
+      expect(stderr).toMatch(/twice/);
+    }
+  });
+
+  it('refuses a number of processes that would run nothing', () => {
+    for (const concurrency of ['0', 'many', '1.5']) {
+      const { status, stderr } = small('--concurrency', concurrency);
+      expect(status).toBe(2);
+      expect(stderr).toMatch(/--concurrency/);
+    }
+  });
+
+  it('takes frozen settings only when they hold every setting and no other', () => {
+    const all = frozenSettings(JSON.stringify(readSettings()));
+    expect(all).toEqual(readSettings());
+    const { massShare, ...missing } = readSettings();
+    for (const wrong of [{}, missing, { ...missing, massShar: massShare }]) {
+      expect(() => frozenSettings(JSON.stringify(wrong))).toThrow(/every setting/);
+    }
+    const bad = { ...readSettings(), massShare: 2 };
+    expect(() => frozenSettings(JSON.stringify(bad))).toThrow(/massShare/);
+  });
+
+  it('says so when it checked no share', () => {
+    const { status, stdout } = small('--seeds', '1', '--scenario', 'quiet', '--shape', 'b');
+    expect(status).toBe(0);
+    expect(stdout).toMatch(/no share was checked/);
+  });
+});
+
 describe('disk', () => {
   it('stops below 10 GB free, or past 2 GB of results', () => {
     expect(diskProblem({ free: 10e9, used: 2e9 })).toBeNull();
@@ -72,6 +116,15 @@ describe('one cell', () => {
     expect(second.xml).toBe(first.xml);
     expect(second.records).toBe(first.records);
     expect(readdirSync(join(folder, 'xml'))).toEqual([]);
+  });
+
+  it('counts each draw for the share check once: first runs in (a), second runs in (c)', async () => {
+    const drawn = async (shape) =>
+      (await cell({ shape, recordsOnly: true })).shares['alone 0.1']?.[1];
+    // Six tests that fail alone: 40 commits run once in (a), 20 run a second time in (c).
+    expect(await drawn('a')).toBe(240);
+    expect(await drawn('c')).toBe(120);
+    expect(await drawn('b')).toBeUndefined();
   });
 
   it('measures statuses, items and the verdicts at the break', async () => {

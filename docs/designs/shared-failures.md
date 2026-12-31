@@ -246,7 +246,7 @@ The records are those that CI writes: one job on Linux without shards, a run id 
 
 **Bursts.** In `flaky-bursts`, a record is a burst with a chance of 5%, drawn like a failure, and in a burst every rate is 8 times as high.
 
-**An outage** has a first record, a length L of 1, 2 or 3 records (each with the same chance), and a **service**: a fixed set of m tests that no other service and no flaky test belongs to. It fails k of them, k drawn evenly from the whole numbers from 70% to 100% of m, rounded up. The same k tests fail in every record of the outage, whatever their own draw says. The first record is drawn evenly from 11 to 201 - L, unless the scenario says otherwise. Where a history has several outages, at least one record lies between two of them: a draw that does not fit is drawn again.
+**An outage** has a first record, a length L of 1, 2 or 3 records (each with the same chance), and a **service**: a fixed set of m tests that no other service and no flaky test belongs to. It fails k of them, k drawn evenly from the whole numbers from 70% to 100% of m, rounded up. The same k tests fail in every record of the outage, whatever their own draw says. The first record is drawn evenly from 11 to 201 - L, unless the scenario says otherwise. In `limit-tail`, the record after the outage has to exist as well, so it is drawn from 11 to 200 - L. Where a history has several outages, at least one record lies between two of them: a draw that does not fit is drawn again.
 
 **A group** of N tests that shares one flaky cause fails in each record with probability R. In a fuzzy group only k of the N fail, k drawn for that record evenly from 70% to 100% of N, rounded up. A member that also fails on its own does so by its own draw.
 
@@ -363,4 +363,4 @@ On 31 December 2026 the maintainer tried prototypes of R1 to R3 on hand-made his
 
 ## Changes
 
-None.
+* **31 December 2026, after the first run.** "An outage" now says that `limit-tail` draws its first record from 11 to 200 - L, one record earlier than the others, because the record after the outage belongs to it. This was missing from the text. The benchmark has drawn it this way from its first run, and the shares of that scenario in the table were computed with it. No scenario, score or criterion changed.

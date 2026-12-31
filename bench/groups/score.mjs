@@ -217,7 +217,8 @@ export function tables(cells) {
         '`suspect` at record 200',
         '`flaky` at any record',
         '`suspect` at any record',
-        'Seeds with one or more',
+        'Seeds with one or more at record 200',
+        'at any record',
       ],
       groups
         .filter(({ rows }) => has(rows, (r) => r.accused[kind.toLowerCase()].tests))
@@ -229,17 +230,20 @@ export function tables(cells) {
               (r) => r.accused[kind.toLowerCase()].tests,
               mark,
             );
-          const seeds = rows.filter((r) => {
-            const a = r.accused[kind.toLowerCase()];
-            return a.everFlaky + a.everSuspect + a.flaky + a.suspect > 0;
-          }).length;
+          const seeds = (...fields) => {
+            const found = rows.filter((r) =>
+              fields.some((field) => r.accused[kind.toLowerCase()][field] > 0),
+            );
+            return `${found.length} of ${rows.length}`;
+          };
           return [
             ...head,
             of('flaky'),
             of('suspect'),
             of('everFlaky'),
             of('everSuspect'),
-            `${seeds} of ${rows.length}`,
+            seeds('flaky', 'suspect'),
+            seeds('everFlaky', 'everSuspect'),
           ];
         }),
       mark ? '† These tests do the same in every seed, so the interval is too narrow.' : '',
