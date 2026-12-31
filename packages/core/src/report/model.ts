@@ -4,6 +4,7 @@ import type { Cluster, Partner } from '../analyze/clusters.js';
 import type { EnvironmentMessage } from '../analyze/environment.js';
 import type { UnstableName } from '../analyze/families.js';
 import type { Group } from '../analyze/fingerprint.js';
+import type { TestGroup } from '../analyze/groups.js';
 import type { Impact } from '../analyze/impact.js';
 import type { MassState } from '../analyze/mass.js';
 import type { Settings } from '../analyze/settings.js';
@@ -95,6 +96,8 @@ export interface Report {
   unjudged: Unjudged[];
   failureGroups: Group<string>[];
   massFailures: ReportMassFailure[];
+  /** Tests that keep failing together, each named here and in no cluster (design 7.5). */
+  groups: TestGroup[];
   clusters: ReportCluster[];
   environments: ({ id: string } & EnvironmentMessage)[];
   ambiguous: string[];

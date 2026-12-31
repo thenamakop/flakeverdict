@@ -15,6 +15,7 @@
     "unjudged",
     "failureGroups",
     "massFailures",
+    "groups",
     "clusters",
     "environments",
     "ambiguous",
@@ -309,6 +310,12 @@
       "type": "array",
       "items": {
         "$ref": "#/$defs/massFailure"
+      }
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/group"
       }
     },
     "clusters": {
@@ -707,6 +714,44 @@
             "recurring": {
               "type": "integer",
               "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "tests", "runs", "since", "common"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/testId"
+        },
+        "tests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/testId"
+          }
+        },
+        "runs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "since": {
+          "type": "string"
+        },
+        "common": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "suite": {
+              "type": "string"
+            },
+            "classname": {
+              "type": "string"
+            },
+            "fingerprint": {
+              "type": "string"
             }
           }
         }

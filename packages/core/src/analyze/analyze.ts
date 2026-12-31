@@ -9,6 +9,7 @@ import { type Cluster, clusters } from './clusters.js';
 import { environmentDependent } from './environment.js';
 import { unstableNames } from './families.js';
 import { groupByFingerprint } from './fingerprint.js';
+import { groupsOf, markRecurring } from './groups.js';
 import { compareImpact, type Impact, impact } from './impact.js';
 import { readSettings, type Settings } from './settings.js';
 import { type Statuses, statuses } from './status.js';
@@ -180,7 +181,9 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
   );
   const rank = (id: string): [string, Impact | undefined] => [id, scores.get(id)];
   const byImpact = (a: string, b: string) => compareImpact(rank(a), rank(b));
-  const grouped = clusters(own, settings, byImpact);
+  const found = groupsOf(own, settings);
+  const members = new Set(found.groups.flatMap((g) => g.tests));
+  const grouped = clusters(own, settings, byImpact, members);
   const { rows, counts } = listed(own);
   const older = olderCounts(history, own.observed.current);
   const { runs, columnOf } = columns(own.observed.records);
@@ -196,7 +199,8 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
 
   // Mass failures of the current run are settled together with the history.
   const { records } = judged?.observed ?? own.observed;
-  const massFailures = (judged?.massFailures ?? own.massFailures).map((mass) => {
+  const marked = markRecurring(judged?.massFailures ?? own.massFailures, found.groups, settings);
+  const massFailures = marked.map((mass) => {
     const record = records[mass.at] as RunRecord;
     const states = { transient: 0, confirmed: 0, unsettled: 0, recurring: 0 };
     for (const state of mass.states.values()) states[state]++;
@@ -217,6 +221,9 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
   const { clustered, candidates } = grouped;
   if (clustered < candidates) {
     warnings.add(`clustered ${clustered} of ${candidates} flaky tests`);
+  }
+  if (found.grouped < found.candidates) {
+    warnings.add(`grouped ${found.grouped} of ${found.candidates} tests`);
   }
   const window = own.observed.records;
   // The tests of a cluster are lost in mostly the same runs, so they are not added up.
@@ -245,6 +252,7 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
     unjudged: judged?.unjudged ?? [],
     failureGroups: groupByFingerprint(currentFailures(current, own.observed.current)),
     massFailures,
+    groups: found.groups,
     clusters: grouped.clusters
       .map((cluster) => {
         const costs = cluster.tests.map((id) => scores.get(id)?.minutesPerWeek ?? null);

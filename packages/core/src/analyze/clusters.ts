@@ -36,6 +36,8 @@ export function clusterStarts(
   { clusterRuns, clusterSimilarity }: Settings,
   /** False only in the test that shows the shortcut changes nothing. */
   shortcutAlike = true,
+  /** False leaves cohesion at 0 and names no partner: both grow with the square of a cluster. */
+  compared = true,
 ): Links {
   const ids = [...starts.keys()].sort(compare);
   // Tests with exactly the same start runs have the same links, so they are linked as one "class"
@@ -168,7 +170,7 @@ export function clusterStarts(
       let sum = 0;
       const runs = new Map<string, number>();
       sorted.forEach((a, i) => {
-        for (const b of sorted.slice(i + 1)) {
+        for (const b of compared ? sorted.slice(i + 1) : []) {
           sum += similarity(classOf[a] as number, classOf[b] as number);
         }
         for (const run of runsOf(classOf[a] as number)) runs.set(run, (runs.get(run) ?? 0) + 1);
@@ -190,7 +192,7 @@ export function clusterStarts(
     else also.set(id, [{ id: ids[other] as string, runs }]);
   };
   // Tests of one class are always in one cluster, so partners are only across classes.
-  for (const pair of links) {
+  for (const pair of compared ? links : []) {
     const [a, b] = ends(pair);
     if (group[a] === group[b]) continue;
     for (const x of testsOf(a)) {
@@ -213,7 +215,7 @@ export interface Clusters {
 }
 
 /** The first of these tests, in the given order, whose pairs stay within the limit. */
-function within(
+export function within(
   starts: ReadonlyMap<string, ReadonlySet<string>>,
   order: (a: string, b: string) => number,
   limit: number,
@@ -231,6 +233,23 @@ function within(
   return kept;
 }
 
+/** The suite, the class and one fingerprint that all these tests have, as far as they have one. */
+export function commonOf(
+  tests: readonly string[],
+  prints: ReadonlyMap<string, ReadonlySet<string>>,
+): Cluster['common'] {
+  const parts = tests.map((id) => JSON.parse(id) as [string, string, string]);
+  const common: Cluster['common'] = {};
+  const [suite, classname] = parts[0] as [string, string, string];
+  if (parts.every((p) => p[0] === suite)) common.suite = suite;
+  if (parts.every((p) => p[1] === classname)) common.classname = classname;
+  const [first, ...rest] = tests.map((id) => prints.get(id) as ReadonlySet<string>);
+  const shared = [...(first as ReadonlySet<string>)].filter((f) => rest.every((r) => r.has(f)));
+  const [fingerprint] = shared.sort(compare);
+  if (fingerprint !== undefined) common.fingerprint = fingerprint;
+  return common;
+}
+
 /**
  * The clusters of the flaky and suspect tests of one history. Statuses are not touched.
  * `order` puts the tests that must not be left out first.
@@ -239,6 +258,8 @@ export function clusters(
   result: Pick<Statuses, 'tests' | 'massFailures' | 'observed' | 'leftOut'>,
   settings: Settings,
   order: (a: string, b: string) => number = compare,
+  /** The tests of groups. They are named there, and nowhere else. */
+  grouped: ReadonlySet<string> = new Set(),
 ): Clusters {
   const { observed, leftOut } = result;
   const nearTotal = new Set(
@@ -247,7 +268,7 @@ export function clusters(
   const starts = new Map<string, Set<string>>();
   const prints = new Map<string, Set<string>>();
   for (const { id, status } of result.tests) {
-    if (status !== 'flaky' && status !== 'suspect') continue;
+    if ((status !== 'flaky' && status !== 'suspect') || grouped.has(id)) continue;
     const found = new Set<string>();
     const failures = new Set<string>();
     let failing = false;
@@ -276,17 +297,9 @@ export function clusters(
     candidates: starts.size,
     clustered: kept.size,
     also: linked.also,
-    clusters: linked.clusters.map((cluster) => {
-      const parts = cluster.tests.map((id) => JSON.parse(id) as [string, string, string]);
-      const common: Cluster['common'] = {};
-      const [suite, classname] = parts[0] as [string, string, string];
-      if (parts.every((p) => p[0] === suite)) common.suite = suite;
-      if (parts.every((p) => p[1] === classname)) common.classname = classname;
-      const [first, ...rest] = cluster.tests.map((id) => prints.get(id) as Set<string>);
-      const shared = [...(first as Set<string>)].filter((f) => rest.every((r) => r.has(f)));
-      const [fingerprint] = shared.sort(compare);
-      if (fingerprint !== undefined) common.fingerprint = fingerprint;
-      return { ...cluster, common };
-    }),
+    clusters: linked.clusters.map((cluster) => ({
+      ...cluster,
+      common: commonOf(cluster.tests, prints),
+    })),
   };
 }
