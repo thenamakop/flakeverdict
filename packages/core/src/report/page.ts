@@ -24,6 +24,8 @@ export interface PageItem {
   details: string[];
   message?: string;
   note?: string;
+  /** The details are behind the text, which opens them. */
+  folded?: true;
 }
 
 export interface PageSection {
@@ -32,6 +34,10 @@ export interface PageSection {
   /** Items shown before the button, whose words are `more`. Only the failures have it. */
   fold?: number;
   more?: string;
+  /** Below the title. */
+  note?: string;
+  /** Drawn above the table of tests. */
+  above?: true;
 }
 
 export interface PagePart {
@@ -314,15 +320,25 @@ export function page(): void {
     return box;
   }
 
-  function section({ title, items, fold, more }: PageSection): HTMLElement {
+  function section({ title, items, fold, more, note }: PageSection): HTMLElement {
     const box = make('section');
     box.append(make('h3', title));
+    if (note !== undefined) box.append(make('p', note, 'quiet'));
     const list = make('ul');
     const entry = (item: PageItem) => {
       const line = make('li');
-      line.append(dated(make('div', undefined, 'text'), item.text));
-      for (const detail of item.details) {
-        line.append(dated(make('div', undefined, 'quiet'), detail));
+      if (item.folded) {
+        const fold = make('details');
+        const names = make('ul');
+        for (const detail of item.details)
+          names.append(dated(make('li', undefined, 'quiet'), detail));
+        fold.append(dated(make('summary', undefined, 'text'), item.text), names);
+        line.append(fold);
+      } else {
+        line.append(dated(make('div', undefined, 'text'), item.text));
+        for (const detail of item.details) {
+          line.append(dated(make('div', undefined, 'quiet'), detail));
+        }
       }
       if (item.message !== undefined) line.append(make('pre', item.message));
       if (item.note !== undefined) line.append(make('div', item.note, 'quiet'));
@@ -440,13 +456,16 @@ export function page(): void {
       box.append(line);
     }
     if (part.empty !== null) box.append(make('p', part.empty));
+    for (const { one, built } of lists) if (one.above) box.append(built);
     if (part.tests.length > 0) {
       const legend =
         'Short tick: passed. Tall bar: failed. Bar over a tick: failed and passed. Dashed bar: mass failure, not counted. Gap: no result. The current run is not drawn.';
       box.append(make('h3', 'Tests'), make('p', legend, 'quiet'), testTable(part, first));
     }
     // After the table, with the warnings last.
-    for (const { one, built } of lists) if (one.title !== 'Warnings') box.append(built);
+    for (const { one, built } of lists) {
+      if (!one.above && one.title !== 'Warnings') box.append(built);
+    }
     for (const { one, built } of lists) if (one.title === 'Warnings') box.append(built);
     if (part.omitted > 0) {
       box.append(make('p', `and ${part.omitted} more, left out because of the size limit`));

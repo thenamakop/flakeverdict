@@ -48,6 +48,18 @@ export function codeSpan(text: string, inTable = false): string {
   return `${fence} ${inTable ? line.replaceAll('|', '\\|') : line} ${fence}`;
 }
 
+/** A `<code>` element, for a line that is raw HTML, where Markdown is not read. */
+export function htmlCode(text: string): string {
+  const line = text
+    .replace(/\r\n|\r|\n|\t/g, ' ')
+    .replace(CONTROL, mark)
+    .replace(HIDDEN, mark)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+  return `<code>${line}</code>`;
+}
+
 export function codeBlock(text: string): string {
   const lines = text
     .split(/\r\n|\r|\n/)

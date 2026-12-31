@@ -21,6 +21,8 @@ pre{margin:4px 0;padding:6px 8px;border-left:2px solid var(--line);white-space:p
 fieldset{min-width:0;border:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin:16px 0}
 input,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--quiet);border-radius:3px;padding:2px 8px}
 button{cursor:pointer}
+summary{cursor:pointer}
+details li{border:0;padding:1px 0 1px 16px}
 table{border-collapse:collapse}
 table.tests{width:100%}
 th,td{text-align:left;vertical-align:top;padding:5px 12px 5px 0;border-bottom:1px solid var(--line)}

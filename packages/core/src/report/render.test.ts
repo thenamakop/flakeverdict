@@ -2,6 +2,7 @@ import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 import { analyze } from '../analyze/analyze.js';
 import type { Impact } from '../analyze/impact.js';
+import type { History } from '../history/format.js';
 import { mergeHistories, recordOnly } from '../history/merge.js';
 import { madeRecord } from '../history/testing.js';
 import { keyOf } from '../ingest/normalize.js';
@@ -344,5 +345,166 @@ describe('what a report job knows of the current run', () => {
     expect(renderTerminal({ report, run })).not.toContain('in an earlier run');
     expect(renderTerminal({ report })).toContain('in an earlier run');
     expect(renderTerminal({ report, run, ambiguous: new Map() })).toContain('in an earlier run');
+  });
+});
+
+/**
+ * 10 tests over 30 runs. `t0` to `t4` fail together and pass on a retry in three runs, so they are
+ * a group. `t0` and `t5` also fail and pass on their own, `t1` fails once on its own and `t2`
+ * three times.
+ */
+function withGroup(): Shown {
+  const list = Array.from({ length: 10 }, (_, i) => id(`t${i}`)).sort();
+  const attempt = (outcome: 'passed' | 'failed', fingerprint: string) => ({
+    outcome,
+    fingerprint: outcome === 'failed' ? fingerprint : null,
+    durationMs: 1,
+  });
+  const retried = (test: number, fingerprint: string) => ({
+    test,
+    kind: 'attempts' as const,
+    attempts: [attempt('failed', fingerprint), attempt('passed', fingerprint)],
+    reported: 'passed' as const,
+  });
+  const rows = (n: number) => {
+    if (n === 5 || n === 10 || n === 15) return [0, 1, 2, 3, 4].map((t) => retried(t, 'a'));
+    if (n === 20) return [retried(0, 'b')];
+    if (n === 22) return [retried(5, 'b')];
+    const alone = (test: number) => ({
+      test,
+      kind: 'attempts' as const,
+      attempts: [attempt('failed', 'b')],
+      reported: 'failed' as const,
+    });
+    if (n === 24 || n === 27 || n === 29) return [alone(2)];
+    return n === 25 ? [alone(1)] : [];
+  };
+  const records = Array.from({ length: 30 }, (_, n) => {
+    const key = { ...madeRecord(0).record.key, runId: String(n) };
+    const changes = { key, commit: { sha: `c${n}`, from: 'checkout' as const } };
+    return recordOnly(madeRecord(n, changes, rows(n), list), 1);
+  });
+  return { report: analyze(mergeHistories(records as [History, ...History[]])) };
+}
+
+/** The lines of one section of a terminal report. */
+function sectionOf(lines: string[], title: string): string[] {
+  const from = lines.indexOf(`${title}:`);
+  if (from < 0) return [];
+  const end = lines.indexOf('', from);
+  return lines.slice(from, end < 0 ? undefined : end);
+}
+
+const TITLE = 'Tests that keep failing together and may share a cause';
+const CAUSE = 'An outage, a shared fixture or an overloaded machine can cause this.';
+
+describe('a group of tests', () => {
+  const shown = withGroup();
+  const lines = renderTerminal(shown).split('\n');
+
+  test('is one section above the tests, those with a status of their own first', () => {
+    expect(sectionOf(lines, TITLE).filter((line) => line !== '')).toEqual([
+      `${TITLE}:`,
+      `  ${CAUSE}`,
+      '  5 tests failed together in 3 runs since 2026-12-01, in suite s, class c, same error a',
+      '      flaky: s > c > t0',
+      '      suspect: s > c > t2',
+      ...[1, 3, 4].map((i) => `      s > c > t${i}`),
+    ]);
+    expect(lines.indexOf(`${TITLE}:`)).toBeLessThan(lines.indexOf('Tests:'));
+  });
+
+  test('keeps the row of a test with a status of its own, and the row says so', () => {
+    const table = sectionOf(lines, 'Tests');
+    const detail = (name: string) => table[table.indexOf(`  flaky  s > c > ${name}`) + 1];
+    expect(detail('t0')).toContain('; also in a group of 5 tests that failed together in 3 runs');
+    expect(detail('t5')).toContain('failed 1 of');
+    expect(detail('t5')).not.toContain('group');
+  });
+
+  test('has no row for a test without one, which the JSON keeps', () => {
+    expect(sectionOf(lines, 'Tests').join('\n')).not.toContain('t1');
+    // The JSON keeps every row. `rerun` takes its suspects from there, in a group or not.
+    const kept = shown.report.tests.map((t) => [t.id, t.status]);
+    expect(kept).toContainEqual([id('t1'), 'insufficient data']);
+    expect(kept).toContainEqual([id('t2'), 'suspect']);
+    expect(sectionOf(lines, 'Tests')).toContain('  suspect  s > c > t2');
+  });
+
+  test('is a fold in Markdown', () => {
+    const text = renderMarkdown(shown, 'comment');
+    expect(text).toContain(`### ${TITLE}\n\n${CAUSE}\n\n<details><summary>5 tests failed`);
+    expect(text).toContain(
+      'since 2026-12-01, in suite <code>s</code>, class <code>c</code>, same error <code>a</code></summary>\n\n',
+    );
+    expect(text).toContain(
+      '- flaky: ` s > c > t0 `\n- suspect: ` s > c > t2 `\n- ` s > c > t1 `\n',
+    );
+    expect(text).toContain('- ` s > c > t4 `\n\n</details>\n');
+  });
+
+  /** The same report with made-up groups in the place of its own. */
+  const grouped = (groups: number, names: string[], common = {}): Shown => {
+    const tests = names.map(id).sort();
+    const one = { id: tests[0] as string, tests, runs: 5, since: '2026-12-02T03:17:00Z', common };
+    return { report: { ...shown.report, groups: Array.from({ length: groups }, () => one) } };
+  };
+  const numbered = (n: number, about = '') =>
+    Array.from({ length: n }, (_, i) => `m${String(i).padStart(4, '0')}${about}`);
+
+  test('names 20 tests and counts the rest', () => {
+    const section = sectionOf(renderTerminal(grouped(1, numbered(22))).split('\n'), TITLE);
+    expect(section.filter((line) => line.startsWith('      s > c > '))).toHaveLength(20);
+    expect(section).toContain('      and 2 more');
+  });
+
+  test('is one of the first 10, and the rest are counted', () => {
+    const headed = (text: string) => text.match(/5 tests failed together in 5 runs/g);
+    for (const [groups, more] of [
+      [10, null],
+      [11, 'and 1 more group'],
+      [59, 'and 49 more groups'],
+    ] as const) {
+      const text = renderTerminal(grouped(groups, numbered(5)));
+      expect(headed(text)).toHaveLength(10);
+      if (more) expect(text).toContain(`  ${more}\n`);
+      else expect(text).not.toContain('more group');
+    }
+    expect(grouped(59, numbered(5)).report.groups).toHaveLength(59);
+  });
+
+  test('keeps hostile names inside code, and marks what hides', () => {
+    const common = { suite: '</code></summary><img src=x>', fingerprint: '@octocat #1' };
+    for (const names of [NAMES.slice(0, 12), NAMES.slice(12)]) {
+      const text = renderMarkdown(grouped(1, names, common));
+      for (const name of names) expect(text).toContain(codeSpan(`s > c > ${name}`));
+      expect(text).toContain(
+        'in suite <code>&lt;/code&gt;&lt;/summary&gt;&lt;img src=x&gt;</code>',
+      );
+      const rest = live(text)
+        .replace(/<code>[^<]*<\/code>/g, '')
+        .replace(/<\/?(details|summary)>/g, '');
+      expect(rest).not.toMatch(/@|<|#\d|!\[|\]\(|https?:/);
+    }
+    const hidden = grouped(1, ['right\u202eto left', 'b\nc', 'd', 'e', 'f']);
+    expect(renderTerminal(hidden)).toContain('s > c > right<U+202E>to left');
+    expect(renderTerminal(hidden)).toContain('s > c > b\\nc');
+    expect(renderMarkdown(hidden)).not.toContain('\u202e');
+  });
+
+  test('stays inside the size limits with 60 groups of 5,000 long names', () => {
+    const shown = grouped(60, numbered(5000, ` ${'long '.repeat(300)}`), {
+      suite: 'suite '.repeat(300),
+    });
+    const comment = renderMarkdown(shown, 'comment');
+    expect(comment.length).toBeLessThanOrEqual(60_000);
+    expect(comment).toMatch(/and [\d,]+ more\n/);
+    const summary = renderMarkdown(shown);
+    expect(Buffer.byteLength(summary)).toBeLessThanOrEqual(1_000_000);
+    expect(summary).toContain('- and 50 more groups\n');
+    expect(summary).toContain('- and 4,980 more\n');
+    for (const text of [comment, summary]) {
+      expect(text.match(/<details>/g)?.length).toBe(text.match(/<\/details>/g)?.length);
+    }
   });
 });

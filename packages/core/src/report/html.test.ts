@@ -333,3 +333,53 @@ test('the rules for a narrow screen stop at the rows and cells of the table of t
   const reaching = selectors.filter((s) => /^table\.tests .*\b(tbody|tr|th|td)\b/.test(s.trim()));
   expect(reaching.filter((s) => !s.includes('thead tr'))).toEqual([]);
 });
+
+describe('a group on the page', () => {
+  const shown = shownOf(flaky(['a']));
+  const tests = ['alone', 'b', 'c', 'd', 'e'].map((name) =>
+    keyOf({ suite: 's', classname: 'c', name }),
+  );
+  const group = {
+    id: tests[0] as string,
+    tests,
+    runs: 3,
+    since: '2026-12-02T03:17:00Z',
+    common: { suite: HOSTILE[0] as string },
+  };
+  const html = renderHtml({ report: { ...shown.report, groups: [group] } });
+  const [part] = dataOf(html).parts;
+
+  test('is a section above the table, with its names behind a fold', () => {
+    const section = part?.sections.find((one) => one.above);
+    expect(section?.note).toBe(
+      'An outage, a shared fixture or an overloaded machine can cause this.',
+    );
+    expect(section?.items).toEqual([
+      {
+        text: `5 tests failed together in 3 runs since 2026-12-02, in suite ${HOSTILE[0]}`,
+        details: tests.map((id) => `s > c > ${(JSON.parse(id) as string[])[2]}`),
+        folded: true,
+      },
+    ]);
+  });
+
+  test('cannot end the data block', () => {
+    expect(html.match(/<\/script>/g)).toHaveLength(2);
+  });
+
+  test('takes the rows of its tests from the table, and leaves the others their own numbers', () => {
+    const { report } = shownOf(flaky(['a', 'b']));
+    const id = keyOf({ suite: 's', classname: 'c', name: 'a' });
+    // `a` is the first row. Without a status of its own it loses it, and its numbers go with it.
+    const rows = report.tests.map((t) =>
+      t.id === id ? { ...t, status: 'insufficient data' as const, passes: 99 } : t,
+    );
+    const groups = [{ ...group, id, tests: [id] }];
+    const made = renderHtml({ report: { ...report, tests: rows, groups } });
+    const [, second] = report.tests;
+    expect(report.tests[0]?.id).toBe(id);
+    expect(dataOf(made).parts[0]?.tests.map((t) => [t.name, t.passes])).toEqual([
+      ['s > c > b', second?.passes],
+    ]);
+  });
+});

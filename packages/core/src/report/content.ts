@@ -2,6 +2,7 @@
 // a `Name`, a `Line.text` or a message, and each output escapes those with its one function.
 import { createHash } from 'node:crypto';
 import { failureRate } from '../analyze/confidence.js';
+import type { TestGroup } from '../analyze/groups.js';
 import { SUITE_SEPARATOR } from '../ingest/normalize.js';
 import { byEntry, idOf, isExpired, type QuarantineEntry } from '../quarantine/file.js';
 import type { Report, ReportTest } from './model.js';
@@ -24,10 +25,16 @@ export interface Item {
   message?: string;
   /** What a comment shows instead of `spans`, where a name may hold failure text. */
   inComment?: Span[];
+  /** An output that can fold puts `details` behind `spans`. */
+  folded?: true;
 }
 
 export interface Section {
   title: string;
+  /** A sentence below the title. Fixed words of flakeverdict. */
+  note?: string;
+  /** A page draws it above the table of tests, not below. */
+  above?: true;
   /** For a table: the columns that each item's `spans` fill. */
   columns?: string[];
   cells?: Span[][][];
@@ -68,6 +75,13 @@ export interface Shown {
 
 /** An entry that stops counting within this many days is about to expire (*tunable*). */
 const EXPIRES_SOON = 14;
+
+/** What a person is shown of the groups: the first of them, and of each the first names. */
+const GROUPS_SHOWN = 10;
+const GROUP_NAMES_SHOWN = 20;
+
+/** A status that a test has from its own failures. */
+const OWN: ReadonlySet<string> = new Set(['broken', 'flaky', 'suspect']);
 
 /** Expired first, then those about to expire, because they need somebody. */
 function quarantineItems({ entries, today }: NonNullable<Shown['quarantine']>): Item[] {
@@ -159,7 +173,43 @@ function cost(test: ReportTest, environment: string, unit: string): string[] {
   return [[`${time}${added}`, ...impact.notes].join(', '), ...absorbed];
 }
 
-function testDetail(test: ReportTest, report: Report): Span[] {
+/** The tests with a row for people: a test of a group keeps one only with a status of its own. */
+export function tableTests({ tests, groups }: Report): ReportTest[] {
+  const grouped = new Set(groups.flatMap((g) => g.tests));
+  return tests.filter((t) => OWN.has(t.status) || !grouped.has(t.id));
+}
+
+/** The groups in the report's order, each with the tests that have a status of their own first. */
+function groupItems(report: Report): Item[] {
+  const status = new Map(report.tests.map((t) => [t.id, t.status]));
+  const own = (id: string) => OWN.has(status.get(id) ?? '');
+  const items = report.groups.slice(0, GROUPS_SHOWN).map((group): Item => {
+    const { tests, runs, since, common } = group;
+    const { suite, classname, fingerprint } = common;
+    const shared: [string, string | undefined][] = [
+      [', in suite ', suite],
+      [', class ', classname === suite ? undefined : classname],
+      [', same error ', fingerprint],
+    ];
+    const ordered = [...tests.filter(own), ...tests.filter((id) => !own(id))];
+    const names = ordered
+      .slice(0, GROUP_NAMES_SHOWN)
+      .map((id): Span[] => (own(id) ? [`${status.get(id)}: `, testName(id)] : [testName(id)]));
+    const more = ordered.length - names.length;
+    return {
+      spans: [
+        `${count(tests.length, 'test')} failed together in ${count(runs, unitOf(report))} since ${since.slice(0, 10)}`,
+        ...shared.flatMap(([words, value]) => (value ? [words, outside(value)] : [])),
+      ],
+      details: more > 0 ? [...names, [`and ${more.toLocaleString('en-US')} more`]] : names,
+      folded: true,
+    };
+  });
+  const rest = report.groups.length - items.length;
+  return rest > 0 ? [...items, { spans: [`and ${count(rest, 'more group')}`] }] : items;
+}
+
+function testDetail(test: ReportTest, report: Report, group: TestGroup | undefined): Span[] {
   const unit = unitOf(report);
   const facts: Span[] = [];
   if (test.status === 'broken') {
@@ -188,6 +238,11 @@ function testDetail(test: ReportTest, report: Report): Span[] {
     const runs = test.older.passed + test.older.failed;
     facts.push(
       `before this window: failed ${test.older.failed} of ${count(runs, unit)} since ${test.older.since}`,
+    );
+  }
+  if (group) {
+    facts.push(
+      `also in a group of ${count(group.tests.length, 'test')} that failed together in ${count(group.runs, unit)}`,
     );
   }
   facts.push(...cost(test, report.jobKey.environment, unit));
@@ -377,10 +432,22 @@ export function content(shown: Shown): Content {
     }),
   };
 
+  const together: Section = {
+    title: 'Tests that keep failing together and may share a cause',
+    note: 'An outage, a shared fixture or an overloaded machine can cause this.',
+    above: true,
+    items: groupItems(report),
+  };
+
+  const groupOf = new Map(report.groups.flatMap((g) => g.tests.map((id) => [id, g] as const)));
   const tests: Section = {
     title: 'Tests',
     columns: ['Status', 'Test', 'Detail'],
-    cells: report.tests.map((t) => [[t.status], [testName(t.id)], testDetail(t, report)]),
+    cells: tableTests(report).map((t) => [
+      [t.status],
+      [testName(t.id)],
+      testDetail(t, report, groupOf.get(t.id)),
+    ]),
     items: [],
   };
 
@@ -458,6 +525,7 @@ export function content(shown: Shown): Content {
       runProblems,
       mass,
       groups,
+      together,
       tests,
       clusters,
       environments,

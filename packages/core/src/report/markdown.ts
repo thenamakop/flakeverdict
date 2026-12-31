@@ -1,6 +1,6 @@
 // A report as Markdown, for a job summary or a pull request comment (design 9.3).
 import { type Content, content, type Shown, type Span } from './content.js';
-import { codeBlock, codeSpan, cutNote, cutText } from './escape.js';
+import { codeBlock, codeSpan, cutNote, cutText, htmlCode } from './escape.js';
 
 export type MarkdownForm = 'summary' | 'comment';
 
@@ -11,15 +11,16 @@ const LIMITS = {
   comment: { name: 200, message: 0, size: 60_000, measure: (text: string) => text.length },
 } as const;
 
-function renderer(name: number) {
+/** `code` makes outside text safe: a code span, or an element where the line is raw HTML. */
+function renderer(name: number, code: (text: string, inTable: boolean) => string = codeSpan) {
   return (spans: readonly Span[], inTable = false): string =>
     spans
       .map((span) => {
         if (typeof span === 'string') return inTable ? span.replaceAll('|', '\\|') : span;
         const { text, cut } = cutText(span.name, name);
-        if (cut) return `${text ? `${codeSpan(text, inTable)} ` : ''}(${span.short ?? 'cut'})`;
+        if (cut) return `${text ? `${code(text, inTable)} ` : ''}(${span.short ?? 'cut'})`;
         // Always code: even a plain word such as GH-1 becomes a link on GitHub.
-        return codeSpan(span.name, inTable);
+        return code(span.name, inTable);
       })
       .join('');
 }
@@ -34,6 +35,7 @@ function written(
 ) {
   const limit = LIMITS[form];
   const line = renderer(limit.name);
+  const summary = renderer(limit.name, htmlCode);
   const out = ['## flakeverdict'];
   if (notes.length > 0) out.push('', ...notes.map((note) => `${note}  `));
   let left = keep;
@@ -57,6 +59,7 @@ function written(
       dropped += rows.length - shownRows.length + section.items.length - items.length;
       if (shownRows.length + items.length === 0) continue;
       out.push('', `### ${section.title}`, '');
+      if (section.note) out.push(section.note, '');
       if (shownRows.length > 0) {
         const columns = section.columns as string[];
         out.push(`| ${columns.join(' | ')} |`, `|${' --- |'.repeat(columns.length)}`);
@@ -65,6 +68,13 @@ function written(
         }
       }
       for (const item of items) {
+        if (item.folded) {
+          const names = (item.details ?? []).map((detail) => `- ${line(detail)}`);
+          // A blank line after the element, or what follows is read as raw HTML.
+          const open = `<details><summary>${summary(item.spans)}</summary>`;
+          out.push(open, '', ...names, '', '</details>', '');
+          continue;
+        }
         out.push(`- ${line((form === 'comment' && item.inComment) || item.spans)}`);
         for (const detail of item.details ?? []) out.push(`  - ${line(detail)}`);
         if (!item.message || !messages || limit.message === 0) continue;

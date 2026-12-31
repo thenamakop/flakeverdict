@@ -25,6 +25,7 @@ export function renderTerminal(shown: Shown, options: TerminalOptions = {}): str
   const lines = head.map(written);
   for (const section of sections) {
     lines.push('', `${section.title}:`);
+    if (section.note) lines.push(`  ${section.note}`);
     const rows = section.cells ?? [];
     for (const [status = [], name = [], detail = []] of rows) {
       lines.push(`  ${paint(written(status))}  ${written(name)}`, `      ${written(detail)}`);

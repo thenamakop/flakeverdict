@@ -1,7 +1,7 @@
 // A report as one HTML file that needs no network (design 9.3, 9.4 and 10.5). Text from outside is
 // only ever in the JSON block, which the page writes with `textContent`.
 import { createHash } from 'node:crypto';
-import { content, type Shown, type Span, showAll } from './content.js';
+import { content, type Shown, type Span, showAll, tableTests } from './content.js';
 import { cutNote, cutText, forPage } from './escape.js';
 import { PAGE_SCRIPT } from './page.generated.js';
 import type { PageData, PageItem, PagePart } from './page.js';
@@ -72,8 +72,9 @@ function partOf(shown: Shown, messages: boolean, maxRuns: number): PagePart {
   };
   for (const section of sections) {
     if (section.cells) {
+      const rows = tableTests(report);
       out.tests = section.cells.map(([status = [], name = [], detail = []], i) => {
-        const { passes, failures, timeline } = report.tests[i] as Shown['report']['tests'][number];
+        const { passes, failures, timeline } = rows[i] as Shown['report']['tests'][number];
         return {
           status: written(status),
           name: written(name),
@@ -88,6 +89,7 @@ function partOf(shown: Shown, messages: boolean, maxRuns: number): PagePart {
     const items = section.items.map((item): PageItem => {
       const spans = messages ? item.spans : (item.inComment ?? item.spans);
       const made: PageItem = { text: written(spans), details: (item.details ?? []).map(written) };
+      if (item.folded) made.folded = true;
       if (messages && item.message) {
         const { text, cut } = cutText(item.message, LIMITS.message);
         if (text) made.message = forPage(text);
@@ -95,8 +97,14 @@ function partOf(shown: Shown, messages: boolean, maxRuns: number): PagePart {
       }
       return made;
     });
-    const { title, fold } = section;
-    out.sections.push({ title, items, ...(fold === undefined ? {} : { fold }) });
+    const { title, fold, note, above } = section;
+    out.sections.push({
+      title,
+      items,
+      ...(fold === undefined ? {} : { fold }),
+      ...(note === undefined ? {} : { note }),
+      ...(above ? { above } : {}),
+    });
   }
   const older = report.runs.length - out.runs.length;
   if (older > 0) out.head.push(`${older.toLocaleString('en-US')} older ${out.unit}s are not drawn`);
