@@ -222,9 +222,11 @@ In JSON, an added field `groups`. `tests` keeps every test that has a row today,
 
 **`gate`.** Quarantine stays per test: a failing test of a group needs its own entry. A new group does not fail `--fail-on-new-flaky`. That option counts the verdict "flaky on this commit" only, and by R3 a failure in a mass failure can't get it.
 
-**What changes on a pull request.** With a history, a change that makes many tests fail at once, far above the usual, is now a mass failure, also below 20% of the suite. A test that stays failed keeps the verdict it had, such as "new failure", with one more fact, and `gate` fails as before. What does change is a test that passes on a retry: its verdict is "failed together, passed on re-run" where 0.1.1 said "flaky on this commit", and `--fail-on-new-flaky` passes. So a change that adds one race to that many tests is no longer caught by that option.
+**What changes on a pull request.** With a history that has records of the same source, a change that makes many tests fail at once, far above the usual, is now a mass failure, also below 20% of the suite. A test that stays failed keeps the verdict it had, such as "new failure", with one more fact, and `gate` fails as before. What does change is a test that passes on a retry: its verdict is "failed together, passed on re-run" where 0.1.1 said "flaky on this commit", and `--fail-on-new-flaky` passes. So a change that adds one race to that many tests is no longer caught by that option.
 
 **Limit of `gate` without history.** The Action's `gate` reads no history, and the command reads one only with `--history`. Without one there is no usual, so only the first line of R2 applies: an outage of less than 20% of the suite that passed on a runner retry still fails `--fail-on-new-flaky`, as in 0.1.1. The other option was to treat 10 or more retried tests as a mass failure without any history. It was not taken, because it would hide that many new flaky tests in a large suite.
+
+**Limit of `gate` and `analyze` with a history that CI made.** These commands build a `local` record for the run that they judge, and reference condition 3 compares a record only with records of its own source. So with a history of `ci` records the second line never applies to that run. The first line does. The Action's report builds a `ci` record and is not affected. The other option was to compare a `local` record with `ci` records. It was not taken: a local record and a CI record are never compared for evidence either ([detection model, 2.5](detection-model.md#25-when-two-results-may-be-compared)), and a developer's machine would be measured against what is usual in CI.
 
 ### Other ways that were looked at
 
@@ -377,6 +379,8 @@ On 31 December 2026 the maintainer tried prototypes of R1 to R3 on hand-made his
 * The tests of one outage or group move together, so an interval over tests is too narrow. The count of seeds is the safer number.
 
 ## Changes
+
+* **31 December 2026, after the review of the code.** One limit was written down: with a history that CI made, `gate` and `analyze` apply only the first line of R2 to the run that they judge. The section on pull requests had said "with a history" without that condition. No rule changed.
 
 * **31 December 2026, after the review of the first measurements.** Two rules of [What a user sees](#what-a-user-sees) changed, and the limits of R1 and R3 were written down. No scenario, score or criterion changed.
   * **Rows.** A test of a group had no row of its own. It now keeps the row when it has a status from its own failures, because it would lose its evidence and cost. This is common where flaky tests fail in bursts.

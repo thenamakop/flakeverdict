@@ -29,6 +29,7 @@ Statuses change where tests fail together. The history format does not change. T
 * A group whose tests fail very irregularly can be named nowhere. The lines about mass failures still show those runs.
 * `broken` usually comes one run later than in 0.1.1.
 * In suites with such bursts, fewer flaky tests are found than by 0.1.1.
+* `gate --history` and `analyze --history` compare the run they judge only with local runs. With a history that CI made, far more failures than usual is not a mass failure for that run.
 
 ## [0.1.1] - 2026-12-31
 

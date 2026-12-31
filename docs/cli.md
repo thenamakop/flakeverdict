@@ -62,6 +62,7 @@ flakeverdict gate packages/a/junit.xml packages/b/junit.xml --base $(git rev-par
 * **Keep coverage, lint and other limits in their own steps.** `gate` sees one exit code, so it can't see a second reason for a failure.
 * **An entry counts once it is on the base branch.** `gate` takes `.flakeverdict/quarantine.json` from the base commit: the one you give with `--base`, or in GitHub Actions the one that the event names. An entry in your working tree excuses nothing, so a change can't quarantine its own failures. Merge the entry first, in its own pull request.
 * **Quarantine is per test.** A report can show tests that keep failing together as one group. An entry is still for one test: each failing test of a group needs its own. A new group does not fail `--fail-on-new-flaky`, which counts only the verdict "flaky on this commit", and no failure in a mass failure gets that verdict.
+* **"Far more failures than usual" needs runs of the same kind.** `gate` and `analyze` take the run that they judge as a local one. With `--history` they find what is usual in the local runs of that file. With a history that CI made there are none, so only the first rule for a mass failure applies: at least 5 failed tests that are at least 20% of those that ran. The Action's report is not affected.
 
 ## Leaving quarantined tests out of the run
 
