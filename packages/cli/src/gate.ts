@@ -1,8 +1,6 @@
 // `flakeverdict gate`: known flaky tests stop blocking a build, and a red build never turns green
 // without proof (design 9.6 and 11.2, ADR 0011). The decision itself is in the core.
-import { appendFileSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { appendFileSync, statSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { gate, type ReportedFailure, type Span, shortId, testsFailed } from '@flakeverdict/core';
 import {
@@ -10,6 +8,7 @@ import {
   emptyHistory,
   failureLines,
   fallback,
+  findReports,
   gather,
   headline,
   judgeGate,
@@ -24,6 +23,7 @@ import {
   UsageError,
 } from '@flakeverdict/node';
 import { COMMON, DIALECTS, FORMATS, numberOf, oneOf } from './common.js';
+import { isWritten, moment, wentBack } from './fresh.js';
 import { afterCommand, asText, emit, emitJson, inMarkdown, inTerminal, note } from './output.js';
 import { commandLine, couldNotStart, onStop, type Running, run } from './run.js';
 
@@ -50,32 +50,28 @@ function timeOf(text: string): number {
   return time;
 }
 
-/** Now, as the file system writes it. Its clock can lag behind the clock of the process. */
-function fileTime(): number {
-  const folder = mkdtempSync(join(tmpdir(), 'flakeverdict-gate-'));
-  try {
-    const mark = join(folder, 'start');
-    writeFileSync(mark, '');
-    return statSync(mark).mtimeMs;
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-}
-
 interface Ran {
   /** Null when a signal ended it. */
   code: number | null;
   startedAt: number;
+  /** Whether the command wrote this report. */
+  written: (file: string) => boolean;
 }
 
 /** Runs the command of the user. Null when it never started; 130 when the user stopped it. */
-async function runTests(command: string): Promise<Ran | 'not-started' | 'stopped'> {
-  const startedAt = fileTime();
+async function runTests(
+  command: string,
+  reports: readonly string[],
+): Promise<Ran | 'not-started' | 'stopped'> {
+  // The reports as they are now, to tell a file that the command wrote from one that it left.
+  const before = new Map(findReports(reports).map((file) => [file, statSync(file)]));
+  const start = moment();
   let running: Running | null = null;
   const stopping = onStop(() => running?.kill());
   try {
     running = run(command, { output: 'inherit' });
     const finished = await running.done;
+    const back = wentBack(start, moment());
     afterCommand();
     if (stopping.stopped()) return 'stopped';
     if (couldNotStart(command, finished)) {
@@ -84,7 +80,8 @@ async function runTests(command: string): Promise<Ran | 'not-started' | 'stopped
       );
       return 'not-started';
     }
-    return { code: finished.code, startedAt };
+    const written = (file: string) => isWritten(statSync(file), before.get(file), start.file, back);
+    return { code: finished.code, startedAt: start.file, written };
   } finally {
     stopping.off();
   }
@@ -131,11 +128,12 @@ export async function gateCommand(args: string[]): Promise<number> {
   const trusted = readTrusted(root, base);
 
   let exitCode = given === undefined ? null : Number(given);
+  let written: Ran['written'] | undefined;
   if (command !== null) {
-    const ran = await runTests(command);
+    const ran = await runTests(command, positionals);
     if (ran === 'stopped') return 130;
     if (ran === 'not-started') return 2;
-    ({ code: exitCode, startedAt } = ran);
+    ({ code: exitCode, startedAt, written } = ran);
   }
   const known = command !== null || given !== undefined;
   // From here on, an error of flakeverdict ends with the runner's own code.
@@ -150,12 +148,8 @@ export async function gateCommand(args: string[]): Promise<number> {
   process.exitCode = fallback.code;
 
   const { config } = trusted;
-  const reports = await gather(positionals, startedAt, {
-    dialect,
-    maxTests,
-    checkoutDir: root,
-    rules: config.rules,
-  });
+  const options = { dialect, maxTests, checkoutDir: root, rules: config.rules };
+  const reports = await gather(positionals, startedAt, options, written);
   const { read } = reports;
   const day = today();
   const judged = judgeGate(reports, {

@@ -11,6 +11,10 @@ No status, measured number or file format changed.
 * The limits now say that one outage in a large suite, or an outage that lasts over several runs, can mark many tests `flaky`.
 * A second benchmark, for tests that fail together (`bench/groups/`), and the proposed rules that it will judge ([ADR 0018](docs/adr/0018-shared-failures-as-one-item.md)). The rules are not built.
 
+### Fixed
+
+* `gate -- <command>` no longer rejects the report that the command wrote when the system clock went back while it ran. With `--fail-on-new-flaky`, such a rejection let a run with a new flaky test pass.
+
 ## [0.1.1] - 2026-12-31
 
 No status, measured number or file format changed.

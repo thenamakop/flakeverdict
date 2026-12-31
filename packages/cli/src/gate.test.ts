@@ -2,6 +2,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { formatQuarantine, type QuarantineEntry } from '@flakeverdict/core';
 import { describe, expect, test } from 'vitest';
 import { BUNDLE, cli, environment, FIXTURES, folder, git, repository, write } from './testing.js';
@@ -106,6 +107,45 @@ describe('gate with a command', () => {
     const { code, stdout } = cli(['gate', 'r.xml', '--base', commit, '--', ...command], { cwd });
     expect(code).toBe(1);
     expect(stdout).toContain('r.xml is older than this test run, so it was rejected');
+  });
+
+  /**
+   * `gate` over a command that writes the report again, or leaves it, and gives it a time from 2 s
+   * before. `stepped`: the monotonic clock of `gate` runs ahead, which is how a system clock that
+   * went back looks to it.
+   */
+  function backdated({ rewrite, stepped }: { rewrite: boolean; stepped: boolean }) {
+    const { cwd, commit } = written(['a=fail']);
+    const past = new Date(Date.now() - 2_000);
+    utimesSync(join(cwd, 'r.xml'), past, past);
+    write(cwd, {
+      'step.mjs':
+        'const real = performance.now.bind(performance);\nlet calls = 0;\nperformance.now = () => real() + 10_000 * calls++;\n',
+      'command.cjs': rewrite
+        ? "const fs = require('node:fs');\nfs.writeFileSync('r.xml', fs.readFileSync('r.xml'));\nconst past = new Date(Date.now() - 2000);\nfs.utimesSync('r.xml', past, past);\nprocess.exit(1);\n"
+        : 'process.exit(1);\n',
+    });
+    const env = stepped ? { NODE_OPTIONS: `--import=${pathToFileURL(join(cwd, 'step.mjs'))}` } : {};
+    const args = ['gate', 'r.xml', '--base', commit, '--', process.execPath, 'command.cjs'];
+    return cli(args, { cwd, env });
+  }
+
+  test('accepts the report of the command when the clock went back while it ran', () => {
+    const { code, stdout } = backdated({ rewrite: true, stepped: true });
+    expect(stdout).not.toContain('older than this test run');
+    expect(code).toBe(0);
+  });
+
+  test('rejects an old time that the command gave a report while the clock stood', () => {
+    const { code, stdout } = backdated({ rewrite: true, stepped: false });
+    expect(stdout).toContain('r.xml is older than this test run, so it was rejected');
+    expect(code).toBe(1);
+  });
+
+  test('rejects a report that the command did not touch, though the clock went back', () => {
+    const { code, stdout } = backdated({ rewrite: false, stepped: true });
+    expect(stdout).toContain('r.xml is older than this test run, so it was rejected');
+    expect(code).toBe(1);
   });
 
   test.each([

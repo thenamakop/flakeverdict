@@ -38,11 +38,15 @@ export interface GateReports {
   lines: Span[][];
 }
 
-/** The reports that count: written after the tests began, and readable. */
+/**
+ * The reports that count: written after the tests began, and readable. `written` decides for a
+ * caller that saw the files before the tests ran.
+ */
 export async function gather(
   patterns: readonly string[],
   startedAt: number | null,
   options: Parameters<typeof readReports>[1],
+  written?: (file: string) => boolean,
 ): Promise<GateReports> {
   const files = findReports(patterns);
   // A report that was asked for and never written may be where the failure is.
@@ -53,7 +57,9 @@ export async function gather(
     const line = ['no report matches ', { name: patterns.join(' ') }];
     return { state: 'missing', read: null, lines: [line] };
   }
-  const fresh = files.filter((file) => startedAt === null || statSync(file).mtimeMs >= startedAt);
+  const fresh = files.filter(
+    (file) => written?.(file) ?? (startedAt === null || statSync(file).mtimeMs >= startedAt),
+  );
   const older: Span[][] = files
     .filter((file) => !fresh.includes(file))
     .map((file) => [{ name: shownName(file) }, ' is older than this test run, so it was rejected']);

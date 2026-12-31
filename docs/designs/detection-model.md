@@ -1714,7 +1714,7 @@ There are three ways to use it. The docs recommend the first:
 
 | Way | Runner's result | How freshness is proven |
 | --- | --- | --- |
-| `flakeverdict gate -- <test command>` | `gate` runs the command itself | It notes the time before it starts the command |
+| `flakeverdict gate -- <test command>` | `gate` runs the command itself | It looks at the reports and notes the time before it starts the command |
 | Action step with `mode: gate` and `test-outcome` (example below) | From the input | The start time of the job, read with one API request |
 | `flakeverdict gate --runner-exit <code>` | From the option | Only with `--started-at <ISO time>`. Without it, quarantine is advice only |
 
@@ -1757,6 +1757,10 @@ steps:
 * **`test-exit-code` is optional.** It forwards the exit code of the test command, so that `gate` can tell failed tests from other problems (11.3, point 4). `outcome` alone can't show that.
 
 A report that is older than the start time is rejected. Freshness matters on self-hosted runners, where files from an earlier job can still be there. If the test command crashes before it writes a report, `gate` would otherwise read the old one and hide the crash.
+
+* **What the command wrote.** `gate -- <command>` sees the reports before and after. A report counts only if it is new, or its times, size or file number changed. Its time must be at or after the start, as the file system writes it. So a file that the command did not touch never counts, and neither does an old file that it unpacks or copies with its old time.
+* **A clock that goes back.** The system clock can be set back while the command runs, for example in a virtual machine. A monotonic clock, which no one can set, shows it, and a report of up to that far before the start counts too. File times are coarse, so a difference of up to 50 ms is not taken for a step, and after a step the same 50 ms are allowed on top.
+* **Limit.** A clock that goes back and is set forward again while the command runs is not seen, and the report is then rejected. A rejected report never turns a red run green.
 
 * **Clocks.** The start time of the job comes from GitHub's clock, and the time of the file from the runner's. The Action compares the two clocks, using the `Date` header of the same API response, and corrects the difference.
 * **Limit of the Action.** It proves only that the file was written during this job. A report from an earlier step of the same job, or one that is checked in to the repository, still looks fresh. Running the command through `gate` has no such gap.
