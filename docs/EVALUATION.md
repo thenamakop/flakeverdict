@@ -131,7 +131,7 @@ The three simple rules look at every result in the history. "Flip rate" needs at
 
 ![Chart of wrongly accused results by category. flaky accuses 400 of 400 outage results and none of the stable, broken, fixed or regression results. The rule passed and failed accuses all outage, fixed and regression results.](images/wrongly-accused.svg)
 
-**Why the outage tests are accused.** When many tests fail together and pass again on the same commit, flakeverdict treats the failures as an outage and does not count them ([design 4.3](designs/detection-model.md#43-mass-failures)). When the same group fails together in 3 or more workflow runs, it is a recurring group, and those failures count as evidence ([design 7.5](designs/detection-model.md#75-recurring-mass-failures)). The benchmark's four outages fail the same 80 tests, so flakeverdict treats them as flakiness.
+**Why the outage tests are accused by 0.1.1.** When many tests fail together and pass again on the same commit, flakeverdict treats the failures as an outage and does not count them ([design 4.3](designs/detection-model.md#43-mass-failures)). When the same group failed together in 3 or more workflow runs, 0.1.1 called it a recurring group, and those failures counted as evidence ([design 7.5](designs/detection-model.md#75-groups-of-tests-that-keep-failing-together)). The benchmark's four outages fail the same 80 tests, so 0.1.1 treated them as flakiness.
 
 ### Runs until called
 

@@ -539,30 +539,35 @@ Some results are left out first:
 * run problems (section 3.6);
 * failures in an unsettled or transient mass failure (section 4.3).
 
+A failure in a mass failure is also never evidence, whatever its state (section 4.3).
+
 Two views of the same records are used:
 
 | View | What it contains | Used for |
 | --- | --- | --- |
-| **Evidence** | Every attempt | Definitive evidence |
+| **Evidence** | Every attempt, except failures in a mass failure | Definitive evidence |
 | **Sample** | Only the first attempt of each test, and only from run attempt 1. Section 3.5 has the rule for repeated Go tests | Failure rates, streaks, `suspect`, `broken` and `stable` |
 
 The sample leaves out retries because they happen only after a failure. Counting them would distort the failure rate. In `flakeverdict rerun`, every iteration is a planned repeat, so every iteration counts.
 
 ### 4.2 Definitive evidence
 
-A test has definitive evidence when two results that section 2.5 calls definitive include at least one pass and at least one failure. The wording is always: "the outcome changed on the same code; the cause may be the test, the code it tests or the environment".
+A test has definitive evidence when two results that section 2.5 calls definitive include at least one pass and at least one failure. A failure in a mass failure is never one of them (section 4.3). The wording is always: "the outcome changed on the same code; the cause may be the test, the code it tests or the environment".
 
 Published definitions use the same idea. [Luo et al. (2014)](https://doi.org/10.1145/2635868.2635920) call a test flaky when its "outcome is non-deterministic with respect to a given software version", and [Google (2016)](https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html) when it has "both a passing and a failing result with the same code". This design's wording names the tested code as a cause for a reason: in the first study, 24% of the fixes for flaky tests changed the code under test, and 94% of those fixed a bug in it. Neither definition requires the same environment. The stricter comparison rules in section 2.5 are this design's own choice.
 
-The evidence expires once the test passes *N* times in a row in the sample after it. *N* is the runs-needed number from section 5: 149 at the defaults of p = 0.02 and c = 0.95. Any failure starts the count again.
+The evidence expires once the test passes *N* times in a row in the sample after it. *N* is the runs-needed number from section 5: 149 at the defaults of p = 0.02 and c = 0.95. Any failure outside every mass failure starts the count again.
 
 ### 4.3 Mass failures
 
-A **mass failure** is one record in which the number of tests whose first attempt failed is at least
+A **mass failure** is one record in which the number of tests whose first attempt failed meets either line:
 
 ```text
-max(5, 20% of the tests that ran)
+failed >= max(5, 20% of the tests that ran)
+failed >= 10  and  failed >= 3 x usual
 ```
+
+**Usual** is the median of that number over other records of the history window from the same setup, and the second line needs records of at least 5 runs. Which records count, and what the line can't see, is in [shared failures](shared-failures.md#r2-far-more-failures-than-usual). The second line is new in 0.2.0.
 
 Tests that ran are those that passed or failed. Skips and run problems don't count. Each shard is checked on its own, because each shard has its own machine.
 
@@ -570,8 +575,8 @@ A mass failure is **unsettled**, **transient** or **confirmed**. Each failed tes
 
 | Results of that test | The failure is |
 | --- | --- |
-| It passed on the same commit in the same record or a later one, such as a runner retry or a re-run | **Transient**. It is not evidence and not in the sample |
-| It has not passed on that commit since, and it failed in another record without passing there: a re-run, another run of the commit, or a later commit without a pass in between | **Confirmed**. It counts as a normal failure |
+| It passed on the same commit in the same record or a later one, such as a runner retry or a re-run | **Transient**. It is not in the sample. A transient failure of a test of a group (7.5), in a mass failure that is not near-total, is called **recurring** and treated the same |
+| It has not passed on that commit since, and it failed in another record without passing there: a re-run, another run of the commit, or a later commit without a pass in between | **Confirmed**. It counts as a failure in the sample, and is no evidence (below) |
 | Anything else | **Unsettled**. It counts as neither pass nor fail |
 
 **A failed runner retry is not a second failure.** It runs seconds later, while the outage may still be going on. Only another record counts. The result can change when a new record arrives: if a re-run during the outage fails too and a third attempt passes, the failures become transient.
@@ -588,11 +593,18 @@ A job that failed before any test ran is shown as "no tests ran: a broken build 
 
 **Which rule wins.** Tests in a mass failure that pass on a runner retry follow this section and are not called "flaky on this commit". Inside one `flakeverdict rerun` call this section does not apply, because the runs are planned repeats on one machine (section 5.5).
 
-**Recurring groups.** If the same group of tests fails together in 3 or more workflow runs, it is a **recurring group** that may share a cause, not a series of outages. The failures that also have a pass on the same commit then count as definitive evidence, instead of being cleared as transient. Re-runs of one workflow run count once: an author who re-runs a job twice during one outage would otherwise turn the whole group flaky. Section 7.5 defines when two groups are the same.
+**A mass failure is no evidence.** Whatever its state, a failure in a mass failure:
 
-**Near-total failures never count toward a recurring group.** When a runner dies, every test fails, so three outages always produce the same group: the whole suite. A mass failure in which at least 80% of the tests that ran failed is therefore left out of this rule. The cost is that a small suite sharing one broken fixture keeps showing transient mass failures instead of a recurring group.
+* is never part of definitive evidence (4.2), neither in its own record nor with another;
+* starts no failure streak for `suspect` (4.5);
+* does not start the pass count of older evidence again (4.2);
+* when it is confirmed, still counts in the failure counts, can make the test `broken` and ends a row of passes.
 
-The numbers 5, 20%, 3 and 80% are options (*tunable*).
+So a test whose failures all lie in mass failures is never `flaky` or `suspect`. Tests that keep failing together are shown as one **group** (section 7.5), which changes no status.
+
+**Near-total failures never count toward a group.** When a runner dies, every test fails, so three outages always produce the same group: the whole suite. A mass failure in which at least 80% of the tests that ran failed is therefore left out. The cost is that a small suite sharing one broken fixture keeps showing transient mass failures instead of a group.
+
+The numbers 5, 20%, 10, 3 and 80% are options (*tunable*).
 
 ### 4.4 Status
 
@@ -603,7 +615,7 @@ The first rule that matches decides the status:
 | 1 | **broken** | The last *k* = 3 results in the sample are failures (*tunable*), and the test has not passed since: no record from the first of them onward has a pass on one of their commits or on a later commit |
 | 2 | **stable** | The last *N* results in the sample are passes, and there is no definitive evidence that has not expired |
 | 3 | **flaky** | There is definitive evidence that has not expired |
-| 4 | **suspect** | The sample has at least 3 separate failure streaks (*tunable*) |
+| 4 | **suspect** | The sample has at least 3 separate failure streaks (*tunable*), each with a failure outside every mass failure |
 | 5 | **insufficient data** | Everything else |
 
 * **Broken comes before flaky** because a flaky test can also break. Showing `broken` keeps the regression visible, and the earlier flaky evidence is shown next to it.
@@ -619,7 +631,8 @@ The first rule that matches decides the status:
 | No failure in the raw window | Never listed one by one. One line counts them: "N tests with no failures seen; M of them with enough runs to call stable" |
 | At least one failure that counts, status `insufficient data` | Its own row: "n passes in a row so far, N needed" |
 | `broken`, `flaky` or `suspect` | Its own row |
-| Failures only inside transient mass failures | Not listed. Each mass failure is one line with its number of tests |
+| Failures only inside transient or unsettled mass failures | Not listed. Each mass failure is one line with its number of tests |
+| In a group (7.5) | Named in the group. It has its own row only when it is `broken`, `flaky` or `suspect`, and the row says that it is also in a group |
 | Only skipped | Counted in one line |
 
 A skip is not a failure, so it never gives a test its own row.
@@ -634,7 +647,7 @@ The plan's rule has three problems:
 2. **It flags an ordinary regression.** `PPPFFPPPPP` is one bug and its fix. It has 2 flips in 9 pairs, a rate of 0.22, so it would be suspect.
 3. **More data makes it worse at finding rare flakes.** The flip rate settles near 2p(1 − p), which stays under 0.2 for any test that fails less than about 11% of the time.
 
-A **failure streak** is an unbroken series of failures. A bug and its fix make one streak however long the bug lasts. A flaky test makes many short ones.
+A **failure streak** is an unbroken series of failures. A bug and its fix make one streak however long the bug lasts. A flaky test makes many short ones. A streak counts only when at least one of its failures lies outside every mass failure (4.3).
 
 The table below gives the chance that a test which fails at random with probability p is called suspect after n results. It assumes that runs are independent and that p does not change. Real flaky tests often fail in bunches, which makes fewer streaks, so Phase 7 measures the real rates.
 
@@ -671,15 +684,17 @@ Each test with a failure in the current run gets a verdict. The first match appl
 
 | Order | Condition | Verdict |
 | --- | --- | --- |
-| 1 | Its failure is part of a transient mass failure | **Failed together, passed on re-run**: "an outage or an intermittent fault; this change is not ruled out" |
+| 1 | Its failure is part of a transient mass failure, by either line of 4.3 | **Failed together, passed on re-run**: "an outage or an intermittent fault; this change is not ruled out" |
 | 2 | It has definitive evidence on this commit, from this run or its re-runs | **Flaky on this commit** |
 | 3 | Its status is `broken` on the default branch, with the same failure fingerprint | **Already failing on master** (shown with the real branch name) |
-| 4 | Its failure is part of an unsettled mass failure | **Unsettled mass failure**: "a real break or an outage; re-run to tell" |
+| 4 | Its failure is part of an unsettled mass failure, by the first line of 4.3 | **Unsettled mass failure**: "a real break or an outage; re-run to tell" |
 | 5 | It has unexpired definitive evidence in history, with the same failure fingerprint | **Failing here, has a flaky history** |
 | 6 | Anything else | **New failure on this PR** ("New failure" outside pull requests) |
 
 Ambiguous ids, colliding records and run problems get no verdict and are listed separately.
 
+* **The second line of 4.3 weakens no verdict.** A failure that only it puts in a mass failure, and that has not passed, is judged by the other orders, with one more fact: "60 tests failed together, far more than usual: a real break or an outage".
+* **A test of a group** (7.5) gets the first verdict with the fact "in a group of 40 tests that failed together in 5 runs".
 * **A verdict never changes the build result.** Every failure stays red unless section 11 allows a quarantine entry to apply.
 * **Facts from history are shown with the verdict,** without a conclusion: "failed 4 of 200 runs on master, same failure fingerprint". For a suspect test, or one that failed only in the latest run on master, the verdict stays "new failure" and the fact is listed. Where the latest failure on master has the same fingerprint, the words are not "new failure", which would contradict that fact, but "failed on master before with the same failure". The verdict itself, its code in the report and the rules do not change.
 * **A different fingerprint is treated as new.** If a test is broken on master for one reason and fails here for another, the verdict is "new failure on this PR", with the fact "already failing on master with a different failure". The same holds for flaky tests: "flaky before, but with a different failure". This keeps a new bug from hiding behind an old one.
@@ -899,7 +914,7 @@ A failure is **absorbed** when the test passed on a runner retry in a run that w
 
 A run that also had a real failure would have been red anyway, so no test is charged its job time. The time of the retries in it still counts: it was spent whatever else failed, and nothing is counted twice.
 
-A record with a transient or unsettled mass failure costs nothing. An outage is not the test's fault.
+A record with a transient or unsettled mass failure costs nothing. An outage is not the test's fault. The failures of a group (7.5) are transient like any other, so they are not counted as lost time; in 0.1.1 they were, from the third time on. A mass failure in which every failure is confirmed is not covered: its run is lost when every failed test is `flaky` or `suspect` from failures of its own.
 
 Shards of one run attempt are judged together: a real failure, a run problem or no results at all in any of them means that none was lost to flakiness. In a lost run, the job of each shard that failed is charged, and the retries in the shards that passed are absorbed.
 
@@ -1036,7 +1051,7 @@ A shared fingerprint is not proof of a shared cause. Short messages such as `Tim
 
 A cluster is a set of `flaky` or `suspect` tests that tend to fail in the same runs.
 
-**What is compared.** For each test, the set of runs in which a failure streak **started**, in the sample of section 4.1. A bug that breaks two tests for ten runs in a row makes one start for each test, not ten shared failures. Mass failures that took down at least 80% of the tests are left out. Shards of one job count as one run.
+**What is compared.** For each test, the set of runs in which a failure streak **started**, in the sample of section 4.1. A bug that breaks two tests for ten runs in a row makes one start for each test, not ten shared failures. Mass failures that took down at least 80% of the tests are left out. So are the tests of a group (7.5): no test is named in two items. Shards of one job count as one run.
 
 **The rule.** Two tests are linked when both of these hold (*tunable*):
 
@@ -1098,14 +1113,18 @@ A cluster is ranked as one entry with the sum of its impact scores (section 6). 
 
 **Limit.** B fails together with both A and C, but it can be in only one cluster. The row for C therefore still says "also fails together with B (3 runs)".
 
-### 7.5 Recurring mass failures
+### 7.5 Groups of tests that keep failing together
 
-When a mass failure comes back, section 4.3 treats it as flakiness instead of an outage. This rule is stricter than the one for clusters, because it creates evidence:
+Tests that keep failing together in mass failures are shown as one **group**. A group changes no status. The full rule, with worked examples and limits, is in [shared failures](shared-failures.md#r1-a-group-is-one-item). In short:
 
-* Two mass failures are the **same group** when their sets of failed tests have a similarity of at least 0.6.
-* The group is **recurring** when at least 3 mass failures, each from a different workflow run, are all the same as each other. Mass failures of 80% or more never count.
-* Only tests that failed in at least 3 of them are affected.
-* Only failures that also have a pass on the same commit become definitive evidence. A confirmed failure stays confirmed.
+* The failures of one test that no pass separates are one **series**. A series with a failure in a mass failure that is not near-total is one **event**, of the run in which that first happened.
+* Two tests are linked when they have events in at least 3 of the same runs, and those are at least 60% of the runs in which either has one. Tests are put together as in a cluster (7.4).
+* A group has at least 5 tests. Its id is the first of its test ids in sort order.
+* The search is limited to 12,500,000 pair counts, counted once for all tests with the same events. Past the limit the report says "grouped N of M tests".
+
+Each mass failure also says in how many runs much the same tests failed: two mass failures are alike when at least 60% of the tests that failed in either failed in both. That is a fact to read and decides nothing.
+
+Before 0.2.0, tests that failed together in 3 or more workflow runs were a "recurring group", and their failures with a pass on the same commit counted as evidence.
 
 ## 8. History storage, merging and compaction
 
@@ -1245,7 +1264,7 @@ A record that was missing from the chosen file and is older than its cutoff is n
 
 The current run is added as one more record-only file in the merge above, and then the history is compacted. Records are read from the newest to the oldest until 200 different run ids have been seen. Everything older moves into the old counts, and the cutoff moves with it. **The cutoff never moves back.** A run that finishes after 200 newer ones is at or before the cutoff, so step 2 of the merge drops it, and the summary says so. Attempts and shards of one run count as one run.
 
-**Settle first, then compact.** Mass failures, recurring groups and definitive evidence (section 4) are worked out over all records before any record is moved. The old counts store the result.
+**Settle first, then compact.** Mass failures and definitive evidence (section 4) are worked out over all records before any record is moved. The old counts store the result. The usual of 4.3 is then taken over the records that stay, so a record close to the limit can change as the window moves; evidence already stored stays.
 
 Each test on a compacted list has one line of old counts:
 
@@ -1819,6 +1838,8 @@ These cases decide whether a failure counts as quarantined:
 
 The first failure mode table was checked with a script that tries all 504 combinations of runner result, report state, failures, policy and internal error. Each has a defined result. Red turned to green in 2 of them, both with all three conditions. An internal error with a known runner result never changed it, in 180 combinations. An empty, unknown, `cancelled` or `skipped` outcome was never green, in 144.
 
+**`--fail-on-new-flaky` and mass failures.** The option counts the verdict "flaky on this commit" only, and a failure in a mass failure can't get it (4.3). A change that adds one race to many tests at once therefore passes when they pass on a retry. Without `--history` there is no usual, so only the first line of 4.3 applies: an outage of less than 20% of the suite that passed on a retry still fails the option. Quarantine stays per test: a failing test of a group needs its own entry.
+
 ### 11.3 The known gap in rule 4
 
 If a quarantined test fails and the runner also fails for a reason that is not in the report, such as a coverage limit, both causes share one exit code. The build turns green and the second cause is hidden.
@@ -1915,7 +1936,9 @@ As in 11.4, a CI step that runs `rerun` directly fails with the codes below.
 
 These are accepted, and the user documentation lists them:
 
-* **An outage can mark healthy tests `flaky`** (sections 4.3 and 7.5). An outage that fails less than 20% of the suite is no mass failure, so its tests are judged one by one, and an outage that lasts into the next run confirms its own first failure. Either way the tests are `flaky` once they also pass on that commit. Look at the tests that failed together before you quarantine them. [Shared failures](shared-failures.md) proposes rules for this.
+* **An outage that stays below both lines of 4.3 is judged test by test,** so its tests can be `flaky`: in a suite that fails a lot by itself, in a sharded suite, in a young history, and in `gate` without `--history`. Evidence that 0.1.x stored from outages is in the old counts and expires after *N* passes (4.2).
+* **A change that adds one race to many tests at once** is a mass failure, so `--fail-on-new-flaky` passes when they pass on a retry (11.2).
+* **Groups are not exact.** In runs in which many flaky tests fail at once, they can form a group. A group whose tests fail very irregularly can be named nowhere. [Shared failures](shared-failures.md#r2-far-more-failures-than-usual) gives the numbers.
 * **"Re-run all jobs" hides what the earlier attempt saw.** GitHub deletes its artifacts, so a test that failed and then passed on one commit is not found, unless another run had saved the first attempt's record in between. On the default branch that record is lost for the history too. "Re-run failed jobs" keeps it (section 8.3).
 * **A `gate` process that is killed from outside turns the step red,** even if the tests passed (section 11.1). It can't choose its exit code. This is the safe direction.
 * **The Action proves only that a report was written during this job.** A report from an earlier step of the same job, or one that is checked in to the repository, still looks fresh (section 11.2). `flakeverdict gate -- <test command>` does not have this gap and is recommended.

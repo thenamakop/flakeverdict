@@ -34,11 +34,11 @@ The words flakeverdict uses, with one meaning each. The [detection model](design
 | --- | --- | --- |
 | **Verdict** | What happened in one failure of one run, for example "new failure on this PR". | status |
 | **Fingerprint** | A short code for the normalized text of a failure. Two failures with the same fingerprint are treated as the same failure. | error hash |
-| **Mass failure** | Many tests of one job failing together in one run attempt. It is unsettled, transient or confirmed. | outage |
+| **Mass failure** | Many tests of one job failing together in one run attempt: at least 5 and 20% of those that ran, or at least 10 and three times as many as usual. It is unsettled, transient or confirmed, and no evidence that a test is flaky. | outage |
 | **Unsettled** | A failure in a mass failure that no later result has decided. It counts as neither pass nor fail. | pending |
 | **Transient** | A failure in a mass failure whose test then passed on the same commit. This describes a pattern, not a proven cause. | environment-dependent |
 | **Confirmed** | A failure in a mass failure whose test failed again without a pass in between. | broken |
-| **Recurring** | A failure that would be transient, of a test in a group that keeps failing together. It counts like any other failure. | |
+| **Recurring** | A transient failure of a test of a group. Like any transient failure, it counts as neither pass nor fail. | |
 
 ## Across runs
 
@@ -47,6 +47,7 @@ The words flakeverdict uses, with one meaning each. The [detection model](design
 | **History** | The stored results of earlier trusted runs of one job in one environment. | database, cache |
 | **Trusted run** | A run on the default branch of the repository itself, not from a pull request. Only trusted runs add to the history. | main run |
 | **Cluster** | A set of flaky or suspect tests that tend to fail in the same runs and may share a cause. | correlated tests |
+| **Group** | Five or more tests that keep failing together in mass failures, shown as one item. A test of a group is in no cluster. | cluster |
 | **Impact** | The CI minutes per week that a test's flakiness really cost. | severity, score |
 
 ## Decisions about a build

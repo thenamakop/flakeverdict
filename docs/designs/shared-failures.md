@@ -1,8 +1,8 @@
 # Shared failures: one cause, one item
 
-Status: proposed for 0.2.0 ([ADR 0018](../adr/0018-shared-failures-as-one-item.md)). Nothing here is built. This page says what the new rules do ([part 1](#1-the-rules)) and how they will be judged ([part 2](#2-how-the-rules-are-judged)). Both parts are committed before anything is measured, so that nobody can fit the test to the rules afterwards. A later change of a definition gets a dated note under [Changes](#changes) that says what changed and why.
+Status: built for 0.2.0, not released ([ADR 0018](../adr/0018-shared-failures-as-one-item.md)). This page says what the new rules do ([part 1](#1-the-rules)) and how they will be judged ([part 2](#2-how-the-rules-are-judged)). Both parts are committed before anything is measured, so that nobody can fit the test to the rules afterwards. A later change of a definition gets a dated note under [Changes](#changes) that says what changed and why.
 
-The words are those of the [glossary](../GLOSSARY.md). Section numbers such as 4.3 are those of the [detection model](detection-model.md).
+The words are those of the [glossary](../GLOSSARY.md). Section numbers such as 4.3 are those of the [detection model](detection-model.md). What this page says of 0.1.1 is about that release, not about the model as it reads now.
 
 ## The problem
 
@@ -52,7 +52,7 @@ A group needs at least `massMinFailures` (5) tests. Linked tests that are fewer 
 
 **How a group differs from a cluster.** A cluster holds `flaky` and `suspect` tests and counts the failure starts of all records. A group holds tests of any status and counts only events, which need a mass failure. A test of a group is left out of the clusters.
 
-**No test is named in two items.** An item is a group or a cluster. A test of a group is named in the group, and has no row of its own in the table of tests that a person reads. The group names first the tests that have a status from their own failures (`broken`, `flaky` or `suspect`), each with that status, and then the others by id. Counts by status are unchanged. A verdict is about one failure of one run and is not an item, so a failing test of a group still gets its own verdict. The same is true of "Grouped by error" (JSON `failureGroups`), which puts together the failures of the current run that have the same error: it is part of the verdicts, not an item, and is not the `groups` of this page.
+**No test is named in two items.** An item is a group or a cluster. A test of a group is named in the group. In the table of tests that a person reads, it keeps its row, with its evidence and cost, when it has a status from its own failures (`flaky`, `suspect` or `broken`), and the row says that it is also in a group; without such a status it has no row. A row is not an item. The group names first the tests that have a status from their own failures (`broken`, `flaky` or `suspect`), each with that status, and then the others by id. Counts by status are unchanged. A verdict is about one failure of one run and is not an item, so a failing test of a group still gets its own verdict. The same is true of "Grouped by error" (JSON `failureGroups`), which puts together the failures of the current run that have the same error: it is part of the verdicts, not an item, and is not the `groups` of this page.
 
 **Worked example.** Shape (b) of the benchmark gives every fourth commit a second, nightly run. Record 4 is the push run of commit 4, record 5 its nightly run, and record 6 the push run of commit 5. An outage fails the same 40 tests in records 4 and 5, and they pass in record 6.
 
@@ -125,6 +125,13 @@ The values are chosen on the settings seeds only, before the reported run. `clus
 * A selection of tests that runs only part of the suite lowers the counts, and can stay below the minimum.
 * A shard name holds the number of shards only when the matrix says it (2.3). Where it does not, the usual is off after the number changes, until enough runs of the new setup are in the window: with fewer shards, failures look more unusual than they are, and with more, less.
 
+**Limits of R1 and R3.** Measured on the settings seeds 1 to 20 with the chosen settings, in shapes (a), (b) and (c), and accepted:
+
+* **Flaky tests can form a group.** In runs in which many of them fail at once, tests that are flaky on their own can fail together often enough. In the scenarios without a group there were 48, 51 and 54 unmatched items, nearly all of them in `flaky-bursts`.
+* **An irregular group can be named nowhere.** When its tests fail very irregularly, R3 counts none of those failures and R1 can't link the tests. The lines about mass failures still show the runs. Shared-cause tests named nowhere, 0.1.1 and then the new rules: in the `loose` scenarios 457 and 1,148, 267 and 1,019, 20 and 848 of 2,400; in the `fuzzy` scenarios 1,640 and 1,570, 1,007 and 1,558, 105 and 1,335 of 10,020.
+* **`broken` usually comes one record later than in 0.1.1**, because a first failure in a mass failure is left out of the sample until it is confirmed: 6,660 of 7,200 broken tests.
+* **Recall in bursts is below that of 0.1.1 in the same bursts**, by 7.08 points for `flaky` and 7.73 for `flaky` or `suspect` in shape (b), by 3.75 in shape (c), and by 9.90 for `flaky` or `suspect` in shape (a), where neither calls a test `flaky`. Criterion 3 compares with `flaky-large` and is met.
+
 **R2 and the verdicts of the current run.** The second line decides about evidence, streaks and groups. It does not weaken the verdict of a failure in the current run:
 
 * Order 1 of 4.7 ("failed together, passed on re-run") applies to a transient failure in a mass failure by either line.
@@ -149,12 +156,13 @@ The state "recurring" no longer makes a failure count. It marks a transient fail
 
 ### What a user sees
 
-A group is one item in every output. It says how many tests, in how many runs, since when, what they have in common, and the tests: the first 20, then the number of the rest. "Runs" are those in which at least two tests of the group have an event, and "since" is the earliest start of a record of the first of them. What they have in common is worked out as for a cluster (7.4), with only the failures of their events. Groups come in a section of their own above the single tests. They are ordered by their number of runs, most first, then by their number of tests, most first, then by id.
+A group is one item in every output. It says how many tests, in how many runs, since when, what they have in common, and the tests: the first 20, then the number of the rest. "Runs" are those in which at least two tests of the group have an event, and "since" is the earliest start of a record of the first of them. What they have in common is worked out as for a cluster (7.4), with only the failures of their events. Groups come in a section of their own above the single tests. They are ordered by their number of runs, most first, then by their number of tests, most first, then by id. Every output for people shows the first 10 of them and then "and N more groups"; JSON holds all. The section says once: "An outage, a shared fixture or an overloaded machine can cause this."
 
 In text (the examples show fewer than 20 names):
 
 ```text
 Tests that keep failing together and may share a cause
+  An outage, a shared fixture or an overloaded machine can cause this.
   40 tests failed together in 5 runs since 2026-12-02, in suite api, same error 2e0d0188532dae50
     flaky: api > orders > creates an order
     api > orders > cancels an order
@@ -165,6 +173,8 @@ In Markdown, and in the same way in the pull request comment:
 
 ```markdown
 ### Tests that keep failing together and may share a cause
+
+An outage, a shared fixture or an overloaded machine can cause this.
 
 <details><summary>40 tests failed together in 5 runs since 2026-12-02, in suite <code>api</code></summary>
 
@@ -179,6 +189,7 @@ In the HTML page, one section above the table of tests, with one entry for each 
 
 ```html
 <h2>Tests that keep failing together and may share a cause</h2>
+<p>An outage, a shared fixture or an overloaded machine can cause this.</p>
 <details>
   <summary>40 tests failed together in 5 runs since 2026-12-02, in suite api</summary>
   <ul>
@@ -366,6 +377,10 @@ On 31 December 2026 the maintainer tried prototypes of R1 to R3 on hand-made his
 * The tests of one outage or group move together, so an interval over tests is too narrow. The count of seeds is the safer number.
 
 ## Changes
+
+* **31 December 2026, after the review of the first measurements.** Two rules of [What a user sees](#what-a-user-sees) changed, and the limits of R1 and R3 were written down. No scenario, score or criterion changed.
+  * **Rows.** A test of a group had no row of its own. It now keeps the row when it has a status from its own failures, because it would lose its evidence and cost. This is common where flaky tests fail in bursts.
+  * **Many groups.** Outputs for people show the first 10 groups. A history of 10,000 tests in which every 20th run was an outage gave 59 groups.
 
 * **31 December 2026, before the group search was built.** Three points of R1 were unclear or missing. No scenario, score or criterion changed.
   * **Order of the groups.** They were to be ordered by lost runs. A failure in a mass failure costs no run (6.2), so that number is about 0 for every group and orders nothing. Groups are now ordered by their runs, then their tests, then their id. It follows that failures of a group are not counted as lost time, which they could be in 0.1.1.

@@ -27,7 +27,7 @@ A **mass failure** is a run record in which at least max(5, 20% of the tests tha
 | Transient | The test then passed on the same commit | Not evidence of flakiness |
 | Confirmed | The test failed again, without a pass in between | Counts as a normal failure |
 
-If the same group fails together in 3 or more workflow runs, it is a group that may share a cause and not a series of outages. Details: [section 4.3](../designs/detection-model.md#43-mass-failures) and [section 7.5](../designs/detection-model.md#75-recurring-mass-failures).
+If the same group fails together in 3 or more workflow runs, it is a group that may share a cause and not a series of outages. Details: [section 4.3](../designs/detection-model.md#43-mass-failures) and [section 7.5](../designs/detection-model.md#75-groups-of-tests-that-keep-failing-together).
 
 ## Consequences
 

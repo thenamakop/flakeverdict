@@ -4,16 +4,31 @@ All notable changes to this project are written down here. The format is [Keep a
 
 ## [Unreleased]
 
-No status, measured number or file format changed.
+Statuses change where tests fail together. The history format does not change. The published numbers are still those of 0.1.1.
 
 ### Added
 
-* The limits now say that one outage in a large suite, or an outage that lasts over several runs, can mark many tests `flaky`.
-* A second benchmark, for tests that fail together (`bench/groups/`), and the proposed rules that it will judge ([ADR 0018](docs/adr/0018-shared-failures-as-one-item.md)). The rules are not built.
+* Tests that keep failing together are one **group** in every output, and a `groups` field in the JSON report. A test of a group has its own row only when it is `broken`, `flaky` or `suspect`. Outputs for people show the first 10 groups.
+* A second mass failure line: far more tests fail than usual, at least 10 and three times the median. The settings are `surgeMinFailures`, `surgeFactor` and `surgeKnownRuns`.
+* A second benchmark, for tests that fail together (`bench/groups/`), with [the rules it judges](docs/designs/shared-failures.md) ([ADR 0018](docs/adr/0018-shared-failures-as-one-item.md)).
+
+### Changed
+
+* A failure in a mass failure is never evidence for `flaky` and starts no streak for `suspect`. An outage no longer accuses its tests, also when it comes back.
+* Tests that failed together in 3 or more runs are no longer called `flaky` for it. Their failures are no longer counted as lost time.
+* A change that adds one race to many tests at once no longer fails `gate --fail-on-new-flaky`: they are a mass failure.
+* Evidence that 0.1.x stored from outages can't be told from real evidence. It fades after 149 passes in a row.
 
 ### Fixed
 
 * `gate -- <command>` no longer rejects the report that the command wrote when the system clock went back while it ran. With `--fail-on-new-flaky`, such a rejection let a run with a new flaky test pass.
+
+### Known limits
+
+* In runs in which many flaky tests fail at once, they can form a group.
+* A group whose tests fail very irregularly can be named nowhere. The lines about mass failures still show those runs.
+* `broken` usually comes one run later than in 0.1.1.
+* In suites with such bursts, fewer flaky tests are found than by 0.1.1.
 
 ## [0.1.1] - 2026-12-31
 

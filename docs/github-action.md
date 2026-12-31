@@ -86,7 +86,7 @@ The history lives in artifacts, which expire after `retention-days`. When no tru
 
 ## The pull request comment
 
-On a pull request, a comment is written when a test failed, or when a retry absorbed a failure. Once it exists, it is updated, and says "all tests passing in the latest run" when that is so. Each workflow and job that reports keeps its own comment. It holds no failure messages.
+On a pull request, a comment is written when a test failed, or when a retry absorbed a failure. Once it exists, it is updated, and says "all tests passing in the latest run" when that is so. Each workflow and job that reports keeps its own comment. It holds no failure messages. Tests that keep failing together are shown as one group: the first 10 groups, with 20 names each.
 
 ## The HTML report
 
@@ -106,6 +106,8 @@ The page needs no network. Its policy lets no other script run.
 * The test step needs `continue-on-error: true` and an `id`, and the `gate` step decides how the job ends. **Never use `continue-on-error` without the gate step:** failed tests would pass.
 * Put the `gate` step before the step that reports.
 * `gate` turns a failed run green only when the report was written during this job and every failure in it is quarantined. It can't see a second reason for a failed test command, such as a coverage limit, so keep those in their own steps.
+* **Quarantine is per test.** Each failing test of a group needs its own entry.
+* **`fail-on-new-flaky` does not count tests that failed in a mass failure.** `gate` in the Action reads no history, so there a mass failure is one of at least 5 tests and 20% of those that ran.
 * It prevents mistakes and is not a security barrier. A change can edit the workflow or the report. Branch protection and required reviews are the barrier.
 
 ## More limits

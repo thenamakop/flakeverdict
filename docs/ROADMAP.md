@@ -15,8 +15,6 @@ What is not in v0.1.1. Nothing here is promised or dated. The limits of the curr
 
 **Keep the results of attempt 1 in the Actions cache.** "Re-run all jobs" removes what the first attempt uploaded, so a test that failed and then passed on one commit is not found. A cache entry would survive the re-run. Before anything is built: can a cache entry be trusted like an artifact? History is only taken from runs that GitHub says are trusted ([design 8.3](designs/detection-model.md#83-which-histories-are-read)). A cache entry names no run, and a pull request can write entries of its own branch. It would have to be read only as evidence of the same run, never as history, or not at all.
 
-**Report repeated outages as one item.** When the same large group of tests fails together and passes again, for the third time, each of them is accused. That finds a flaky fixture that they share, and it is wrong for an outage. One item that says "these tests keep failing together", without a status for each test, would cover both. The same release can also mark many tests `flaky` after one outage in a large suite, or after an outage that lasts over several runs: look at the tests that failed together before you quarantine them. The rules that would change this are proposed in [shared failures](designs/shared-failures.md), and a second benchmark, `bench/groups/`, was written before them to judge them.
-
 ## Smaller things
 
 | Idea | Why it is not in v0.1.1 |
@@ -40,4 +38,4 @@ Each has a `TODO:` comment at its place, which says what would replace it.
 
 ## The benchmark
 
-* A group of truly flaky tests that fail together, and outages that differ from each other. Both are in the second benchmark (`bench/groups/`). Judging the three settings of mass failures with it is still to do.
+* A group of truly flaky tests that fail together, and outages that differ from each other. Both are in the second benchmark (`bench/groups/`). The rules for shared failures were chosen on its settings seeds; its reported seeds have not run.

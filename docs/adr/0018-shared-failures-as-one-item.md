@@ -19,13 +19,13 @@
 
 ## Decision
 
-Proposed, not built. The rules are written in full in [shared failures](../designs/shared-failures.md):
+Built for 0.2.0 and not yet released; it stays proposed until the reported run. The rules are written in full in [shared failures](../designs/shared-failures.md):
 
 1. Five or more tests that keep failing together in mass failures are one **group**, one item for a person to look at. No test of it is `flaky` because of those failures.
 2. A record is also a mass failure when far more tests fail in it than usual, with a minimum number. This decides about evidence and groups; it does not weaken the verdict of a failure in the current run.
 3. A failure in a mass failure is never evidence for `flaky` and starts no streak for `suspect`.
 
-When built, this **replaces** the decision of ADR 0008 about tests that fail together in 3 or more runs, and **widens** its definition of a mass failure. The per-test states unsettled, transient and confirmed stay as ADR 0008 defines them. The behaviour of 0.1.x is described in sections [4.3](../designs/detection-model.md#43-mass-failures) and [7.5](../designs/detection-model.md#75-recurring-mass-failures) of the detection model.
+When built, this **replaces** the decision of ADR 0008 about tests that fail together in 3 or more runs, and **widens** its definition of a mass failure. The per-test states unsettled, transient and confirmed stay as ADR 0008 defines them. Sections [4.3](../designs/detection-model.md#43-mass-failures) and [7.5](../designs/detection-model.md#75-groups-of-tests-that-keep-failing-together) of the detection model describe the new behaviour.
 
 It is accepted only when it meets the success criteria written in the design, on a benchmark that was built before the rules.
 
