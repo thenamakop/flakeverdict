@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readSettings } from '../../packages/core/dist/analyze/settings.js';
 import { runCell } from './cell.mjs';
-import { diskProblem } from './run.mjs';
+import { diskProblem, settingsLine } from './run.mjs';
 import { frozenSettings, SEEDS, seedsOf } from './seeds.mjs';
 
 const RUN = fileURLToPath(new URL('./run.mjs', import.meta.url));
@@ -63,6 +63,21 @@ describe('what a run refuses', () => {
       expect(status).toBe(2);
       expect(stderr).toMatch(/twice/);
     }
+  });
+
+  it('refuses a tried value that is no setting, or has no folder of its own', () => {
+    for (const set of ['surgeFactor', 'nothing=1', 'surgeFactor=1.5', 'massShare=2', 'a=1=2']) {
+      const { status, stderr } = small('--set', set);
+      expect(status, set).toBe(2);
+      expect(stderr, set).not.toBe('');
+    }
+    const twice = small('--set', 'surgeFactor=2', '--set', 'surgeFactor=5');
+    expect(twice.stderr).toMatch(/twice/);
+    expect(run('--group', 'settings', '--set', 'surgeFactor=2').stderr).toMatch(/--out/);
+    expect(settingsLine({})).toBe('Settings: the defaults.');
+    expect(settingsLine({ surgeFactor: 2 })).toBe(
+      'Settings: `surgeFactor` 2; all others at their defaults.',
+    );
   });
 
   it('refuses a number of processes that would run nothing', () => {

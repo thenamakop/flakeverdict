@@ -102,7 +102,9 @@ function detected(plan, made, settings) {
   const tests = first
     .filter((found) => found.failed !== '')
     .map(({ test, ...when }) => ({ name: test, status: status.get(test), ...when }));
-  const items = analyze(history, { settings }).clusters.map((c) => c.tests.map(nameOf));
+  // An item is a group or a cluster, and no test is in two of them (design).
+  const { groups, clusters } = analyze(history, { settings });
+  const items = [...groups, ...clusters].map((item) => item.tests.map(nameOf));
   let verdicts = {};
   if (plan.breakAt !== null) {
     const at = plan.records.findIndex((record) => record.commit === plan.breakAt);

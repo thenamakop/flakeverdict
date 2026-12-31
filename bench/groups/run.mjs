@@ -1,6 +1,7 @@
 // The benchmark of tests that fail together:
 //   node bench/groups/run.mjs --group settings|reported [--seeds 1,2] [--scenario a,b]
-//     [--shape b] [--records-only] [--out folder] [--concurrency n]
+//     [--shape b] [--records-only] [--out folder] [--concurrency n] [--set key=value]...
+// --set tries another value of a setting, on the settings seeds and into a folder of --out only.
 // The rules, the scenarios and the scores are in docs/designs/shared-failures.md.
 import { execFile, execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, statfsSync, statSync, writeFileSync } from 'node:fs';
@@ -8,6 +9,7 @@ import { availableParallelism } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
+import { DEFAULT_SETTINGS, readSettings } from '../../packages/core/dist/analyze/settings.js';
 import { Refusal } from '../lib/schedule.mjs';
 import { inParallel } from '../lib/store.mjs';
 import { binomialTails, tables } from './score.mjs';
@@ -16,6 +18,39 @@ import { SCENARIOS } from './table.mjs';
 
 const FREE = 10e9;
 const RESULTS = 2e9;
+
+/** The values that `--set` names, each a setting that exists with a value it can have. */
+function tried(given, group, out) {
+  if (given.length === 0) return {};
+  if (group !== 'settings') throw new Refusal('--set is for the settings group only');
+  if (out === undefined) throw new Refusal('--set needs --out, so that no tracked table takes it');
+  const settings = {};
+  for (const one of given) {
+    const [key, value, ...rest] = one.split('=');
+    if (!Object.hasOwn(DEFAULT_SETTINGS, key) || !value || rest.length > 0) {
+      throw new Refusal(`--set needs a setting and a number, not ${one}`);
+    }
+    settings[key] = Number(value);
+  }
+  once(
+    '--set',
+    given.map((one) => one.split('=')[0]),
+  );
+  try {
+    readSettings(settings);
+  } catch (error) {
+    throw new Refusal(error.message);
+  }
+  return settings;
+}
+
+/** The line that says which settings a table was made with. */
+export function settingsLine(settings) {
+  const set = Object.entries(settings).map(([key, value]) => `\`${key}\` ${value}`);
+  return set.length === 0
+    ? 'Settings: the defaults.'
+    : `Settings: ${set.join(', ')}; all others at their defaults.`;
+}
 
 /** Why the run has to stop, or null. */
 export function diskProblem({ free, used }) {
@@ -64,6 +99,7 @@ function asked() {
       'records-only': { type: 'boolean', default: false },
       out: { type: 'string' },
       concurrency: { type: 'string' },
+      set: { type: 'string', multiple: true, default: [] },
     },
   });
   const { group } = values;
@@ -82,16 +118,20 @@ function asked() {
     throw new Refusal('--concurrency needs a whole number of 1 or more');
   }
   const names = SCENARIOS.map((s) => s.name);
+  const set = tried(values.set, group, values.out);
+  // The tables of phase A, of 0.1.1, stay in `settings/`.
+  const folder = group === 'settings' ? 'settings-rules' : group;
   return {
     group,
+    folder,
     seeds,
-    settings: frozen === null ? {} : frozenSettings(frozen),
+    settings: frozen === null ? set : frozenSettings(frozen),
     scenarios: list(values.scenario, names, 'scenario'),
     shapes: list(values.shape, ['a', 'b', 'c'], 'shape'),
     recordsOnly: values['records-only'],
     // The tables of a whole group are tracked. Anything else stays with its raw output.
     whole: !(values.seeds || values.scenario || values.shape || values.out),
-    out: resolve(values.out ?? join(here, '..', 'results', 'groups', group)),
+    out: resolve(values.out ?? join(here, '..', 'results', 'groups', folder)),
     concurrency,
   };
 }
@@ -130,7 +170,7 @@ async function main() {
     console.error(error.message);
     process.exit(2);
   }
-  const { out, group, seeds, shapes, scenarios, recordsOnly, settings } = run;
+  const { out, folder, seeds, shapes, scenarios, recordsOnly, settings } = run;
   const began = performance.now();
   const seconds = () => Math.round((performance.now() - began) / 1000);
   const cells = scenarios.flatMap((scenario) =>
@@ -175,9 +215,12 @@ async function main() {
     shares.outside.length === 0 ? near : `shares far from their rate: ${shares.outside.join(', ')}`,
   );
   if (!recordsOnly) {
-    const to = run.whole ? join(here, '..', 'tables', 'groups', group) : join(out, 'tables');
+    const to = run.whole ? join(here, '..', 'tables', 'groups', folder) : join(out, 'tables');
     mkdirSync(to, { recursive: true });
-    for (const [name, text] of Object.entries(tables(read))) writeFileSync(join(to, name), text);
+    for (const [name, text] of Object.entries(tables(read))) {
+      // Under the title of the table.
+      writeFileSync(join(to, name), text.replace('\n\n', `\n\n${settingsLine(settings)}\n\n`));
+    }
     console.log(`tables in ${to}`);
   }
   console.log(
