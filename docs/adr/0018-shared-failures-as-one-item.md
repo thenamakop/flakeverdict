@@ -31,7 +31,8 @@ It is accepted only when it meets the success criteria written in the design, on
 
 ## Consequences
 
-- A really flaky test that fails only in mass failures gets no `flaky`. The group names it.
+- A really flaky test that fails only in mass failures gets no `flaky`. If it keeps failing with others, a group names it, except when those failures are near-total.
 - Evidence that 0.1.x stored from outages can't be told from real evidence, and expires with time.
-- A suite that fails a lot by itself can hide an outage from the second rule.
+- A suite that fails a lot by itself can hide an outage from the second rule, and so can a suite split into many shards.
+- A change that adds one race to many tests at once no longer fails `gate --fail-on-new-flaky`: they are a mass failure.
 - The report gets one new kind of item and one new field. The history format does not change.

@@ -28,8 +28,8 @@ R1 and R3 use "mass failure" in the wider sense of R2.
 
 **Which failures belong together.** The rule does not use the states transient, unsettled and confirmed. "Confirmed" only means that the test failed again without a pass in between. An outage that covers both runs of one commit therefore has nothing but confirmed failures, and counting by state would lose it. The rule counts events instead.
 
-* A **series** is the failures of one test that no pass separates. The records are read in the order of 4.1, with every run attempt, and a record holds a failure when the test's first attempt failed in it.
-* A pass **ends** a series when it is on the same platform (operating system, architecture and local changes), and on the newest commit that has failed in the series or a later one. This is how 4.3 reads passes. Commits are ordered by their first record. A re-run of an older commit that passes therefore does not cut one break into two. A pass in the same record as the failure, on a runner retry, ends the series there. When a commit is not known, the record's own position takes its place.
+* A **series** is the failures of one test, on one operating system and architecture, that no pass separates. The records are read in the order of 4.1, with every run attempt, and a record holds a failure when the test's first attempt failed in it.
+* A pass **ends** a series when it is on the same operating system and architecture, and on the newest commit that has failed in the series or a later one. This is how 4.4 reads passes for `broken`. Local changes do not matter here, so that several runs with different edits on one commit make no more than one event. Commits are ordered by their first record. A re-run of an older commit that passes therefore does not cut one break into two. A pass in the same record as the failure, on a runner retry, ends the series there. When a commit is not known, the record's own position takes its place.
 * A skip, or a record without the test, neither starts nor ends a series.
 * A series is **one event** when at least one of its failures lies in a mass failure that is not near-total (80% of the tests that ran). It stays one event whatever the states of its failures are and however long it lasts.
 * The event belongs to the workflow run of the **first failure of the series that lies in such a mass failure**.
@@ -38,7 +38,7 @@ R1 and R3 use "mass failure" in the wider sense of R2.
 
 A commit that broke many tests is therefore one event for each of them, however long it lasts. It can't make a group by itself.
 
-**Which tests are a group.** Each test has the set of workflow runs in which it has an event. Shards and re-runs of one workflow run are one run. Tests are linked and put together exactly as in a cluster ([7.4](detection-model.md#74-clusters-across-runs)), with these sets in the place of the failure starts:
+**Which tests are a group.** Events come from the same records as statuses and clusters do: the trusted records of the raw window (4.1). A record of the current run counts toward a group when it counts toward a status, and not otherwise. Each test has the set of workflow runs in which it has an event, from all of its series. Shards and re-runs of one workflow run are one run. Tests are linked and put together exactly as in a cluster ([7.4](detection-model.md#74-clusters-across-runs)), with these sets in the place of the failure starts:
 
 * two tests are linked when they have events in at least `recurringRuns` (3) of the same runs, and the runs in which both have one are at least 60% (`clusterSimilarity`) of the runs in which either has one;
 * a test joins a group only if it is linked to more than half of the tests in it, and two groups become one only if more than half of the pairs between them are linked;
@@ -73,18 +73,19 @@ failed >= surgeMinFailures 10  and  failed >= surgeFactor 3 x usual   (new)
 
 **Usual** is the median of `failed` over the **reference records**. A record of the history window is a reference record for the record being judged when all of this is true:
 
-1. it has results;
+1. it is trusted (4.1) and has results;
 2. it is from run attempt 1;
-3. it has the same shard as the judged record, or neither has one;
-4. it is from another workflow run than the judged record;
-5. it is not an iteration of `flakeverdict rerun`;
-6. it is not a record of the current run, the one whose verdicts are being worked out.
+3. it has the same operating system, architecture and source (`ci` or `local`) as the judged record;
+4. it has the same shard as the judged record, or neither has one;
+5. it is from another workflow run than the judged record;
+6. it is not an iteration of `flakeverdict rerun`, which a record shows as a local record whose run id is not its record id (2.4);
+7. it is not a record of the current run, the one whose verdicts are being worked out.
 
 Reference records may be older or newer than the judged record. The median of an even number of values is the average of the two middle ones. Mass failures among the reference records count like any other record: a few of them do not move a median.
 
-The second line applies only when the reference records come from at least `surgeKnownRuns` (5) different workflow runs. With fewer, only the first line applies. That is the case for a new history, and for a new shard setup. A record of a young history can therefore become a mass failure later, when there are more runs. Evidence is worked out from the records each time, so an accusation made before then ends.
+The second line applies only when the reference records come from at least `surgeKnownRuns` (5) different workflow runs. With fewer, only the first line applies. That is the case for a new history, and for a shard name that has not been seen before. A record of a young history can therefore become a mass failure later, when there are more runs. Evidence is worked out from the records each time, so an accusation made before then ends.
 
-The current run is judged against the usual of the history, and does not count in it. A record of `flakeverdict rerun` is never a mass failure, and records that collide give none (2.6), both as today.
+The current run is judged against the usual of the history, and does not count in it. A record of `flakeverdict rerun` is never a mass failure, and where records collide there are no mass failures at all (2.6), both as today.
 
 **A compacted history.** Mass failures and groups are worked out over all records before any record is moved into the old counts (8.5). Afterwards the median is taken over the records that stay, so a record close to the limit can change from mass failure to ordinary record, or back, as the window moves. Evidence already stored in the old counts stays. Old counts play no part in the usual.
 
@@ -106,7 +107,9 @@ The values are chosen on the settings seeds only, before the reported run. `clus
 * A suite that fails a lot by itself hides a small mass failure: with a usual of 20, fewer than 60 failures are ordinary.
 * Many tests that stay broken raise the usual in the same way.
 * A group that fails in more than half of the runs *is* the usual.
+* Both lines look at one record, and each shard writes its own. An outage of 60 tests spread over 8 shards is about 8 in each, under both lines, so in a sharded suite H12 can remain.
 * A selection of tests that runs only part of the suite lowers the counts, and can stay below the minimum.
+* A shard name holds the number of shards only when the matrix says it (2.3). Where it does not, the usual is off after the number changes, until enough runs of the new setup are in the window: with fewer shards, failures look more unusual than they are, and with more, less.
 
 ### R3: a mass failure is no evidence
 
@@ -118,15 +121,15 @@ A failure that lies in a mass failure, whatever its state, in a group or not:
 * **starts no streak**: a failure streak counts toward `suspect` only if at least one of its failures lies outside every mass failure;
 * **does not restart the pass count** of evidence that the test already has. Otherwise one mass failure would keep old evidence alive.
 
-The state "recurring" no longer makes a failure count. It marks the transient failures of the tests of a group, so the report keeps its four counts, and such a failure is left out of the sample like any transient one. In the verdicts it is "failed together, passed on re-run" (order 1 of 4.7), with the fact "in a group of 40 tests that failed together in 5 runs".
+The state "recurring" no longer makes a failure count. It marks a transient failure of a test of a group that lies in a mass failure which is not near-total, so the report keeps its four counts, and such a failure is left out of the sample like any transient one. Each mass failure still says in how many runs much the same tests failed (7.5). That is a fact to read and decides nothing. In the verdicts a recurring failure is "failed together, passed on re-run" (order 1 of 4.7), with the fact "in a group of 40 tests that failed together in 5 runs".
 
-**A test that really is flaky and also fails in a mass failure** keeps what its own failures give: its evidence and streaks from outside mass failures count as before. What fails in a mass failure adds nothing and takes nothing away. A test whose failures all lie in mass failures gets no `flaky` and no `suspect`; if it keeps failing with others, the group names it.
+**A test that really is flaky and also fails in a mass failure** keeps what its own failures give: its evidence and streaks from outside mass failures count as before. What fails in a mass failure adds nothing and takes nothing away. A test whose failures all lie in mass failures gets no `flaky` and no `suspect`. If it keeps failing with others in mass failures that are not near-total, the group names it. A test that fails only in near-total failures, such as one of 6 tests that fail by 5, is in no group and is named only by the lines about those mass failures.
 
 **Evidence that 0.1.x stored from outages** is in the old counts, which don't say where a failure lay. It can't be told apart from real evidence. It stays, and expires after 149 passes in a row. Records that are still in the raw window are analyzed again with the new rules, so their accusations end at once.
 
 ### What a user sees
 
-A group is one item in every output. It says how many tests, in how many runs, since when, what they have in common (suite, class name, fingerprint), and the tests: the first 20, then the number of the rest. "Runs" are those in which at least two tests of the group have an event, and "since" is the date of the first. Groups come in a section of their own above the single tests, ordered by runs (most first), then by number of tests, then by id.
+A group is one item in every output. It says how many tests, in how many runs, since when, what they have in common, and the tests: the first 20, then the number of the rest. "Runs" are those in which at least two tests of the group have an event, and "since" is the earliest start of a record of the first of them. What they have in common is worked out as for a cluster (7.4), with only the failures of their events. Groups come in a section of their own above the single tests. They are ordered by lost runs (9), counting each lost run in which any test of the group failed, most first, then by number of tests, then by id.
 
 In text (the examples show fewer than 20 names):
 
@@ -182,6 +185,8 @@ In JSON, an added field `groups`. `tests` keeps every test that has a row today,
 
 **`gate`.** Quarantine stays per test: a failing test of a group needs its own entry. A new group does not fail `--fail-on-new-flaky`. That option counts the verdict "flaky on this commit" only, and by R3 a failure in a mass failure can't get it.
 
+**What changes on a pull request.** With a history, a change that makes many tests fail at once, far above the usual, is now a mass failure, also below 20% of the suite. A failing test then gets "unsettled mass failure: a real break or an outage" where 0.1.1 said "new failure", and `gate` still fails, because the test failed. If the tests pass on a retry, the verdict is "failed together, passed on re-run" where 0.1.1 said "flaky on this commit", and `--fail-on-new-flaky` passes. So a change that adds one race to that many tests is no longer caught by that option.
+
 **Limit of `gate` without history.** The Action's `gate` reads no history, and the command reads one only with `--history`. Without one there is no usual, so only the first line of R2 applies: an outage of less than 20% of the suite that passed on a runner retry still fails `--fail-on-new-flaky`, as in 0.1.1. The other option was to treat 10 or more retried tests as a mass failure without any history. It was not taken, because it would hide that many new flaky tests in a large suite.
 
 ### Other ways that were looked at
@@ -211,7 +216,11 @@ Each **scenario** is one history of 200 records, with its own suite size and its
 
 The records are those that CI writes: one job on Linux without shards, a run id and a commit for each record, one hour apart. All tests are in one suite and class, every failure has the same message, and names such as `t0042` are given in an order drawn from the seed, so nothing but the outcomes says what a test is. A test that is not said to fail always passes.
 
-**Draws.** Whether a test fails on its own, and whether a group fails, is drawn from the seed, the scenario, the commit and the draw (first or second run of the commit), so it is the same in all shapes. An outage is an event in time: it is drawn as record positions, from 1 to 200, and these are the same in all shapes.
+**Draws.** Whether a test fails on its own, and whether a group fails, is drawn from the seed, the scenario, the commit and the draw (first or second run of the commit), so it is the same in all shapes. An outage is an event in time: it is drawn as record positions, from 1 to 200, and these are the same in all shapes. `across-runs` is the exception, because which records are second runs differs between the shapes: its first record is drawn for each shape, from the positions from 11 to 199 that hold the second run of a commit (in shape (a), from all of them).
+
+**Background.** Real suites are not silent between outages. In every scenario, 4% of the suite fail on their own at 5% and 2% at 20%, unless the scenario lists its own failing tests (`flaky-large`, `flaky-large-outage`, `flaky-bursts`, `quiet` and `limit-noisy`). In 1,000 tests that is about 6 failures in a record.
+
+**Bursts.** In `flaky-bursts`, a record is a burst with a chance of 5%, drawn like a failure, and in a burst every rate is 8 times as high.
 
 **An outage** has a first record, a length L of 1, 2 or 3 records (each with the same chance), and a **service**: a fixed set of m tests that no other service and no flaky test belongs to. It fails k of them, k drawn evenly from the whole numbers from 70% to 100% of m, rounded up. The same k tests fail in every record of the outage, whatever their own draw says. The first record is drawn evenly from 11 to 201 - L, unless the scenario says otherwise. Where a history has several outages, at least one record lies between two of them: a draw that does not fit is drawn again.
 
@@ -231,31 +240,38 @@ The records are those that CI writes: one job on Linux without shards, a run id 
 | `across-runs` | 200 | 1 outage of a service of 60, of 2 records, the first of them the second run of a commit (in shape (a), any record) | 0 / 0 / 100 | H13 |
 | `group-N-R`, 15 scenarios | 500 | one group, N = 4, 8, 15, 40 or 100, R = 2%, 5% or 20% | no outage | Is the group found? |
 | `fuzzy-N-R`, 15 scenarios | 500 | the same, fuzzy | no outage | Is a group found when not all of it fails? |
+| `loose-40-R`, 3 scenarios | 500 | a group of 40, 40% to 100% of it each time, R = 2%, 5% or 20% | no outage | And when much less of it fails? |
 | `group-alone` | 500 | a group of 40 at 5%; 10 of its members also fail on their own at 5% | no outage | Are they still `flaky`? |
 | `flaky-large` | 2,000 | 100 tests that fail on their own at 1% and 100 at 5% | no outage | Does R2 hide flakiness? |
 | `flaky-large-outage` | 2,000 | the same tests and draws, and 1 outage of a service of 150 | 0 / 20.1 / 49.9 | The same, with an outage among them |
+| `flaky-bursts` | 2,000 | the tests of `flaky-large`, with bursts | no outage | Does R2 take failures in bunches for outages? |
 | `break-fixed` | 500 | 60 tests break at commit B and are fixed ten commits later | no outage | `broken`, and how soon |
 | `break-never` | 500 | the same, never fixed | no outage | `broken`, and how soon |
 | `quiet` | 500 | 5 tests each that fail on their own at 1%, 5% and 20% | no outage | Is anything accused or grouped for no reason? |
-| `limit-noisy` | 1,000 | 100 tests that fail on their own at 20%; 1 outage of a service of 70 | 0 / 20.1 / 49.9 | What R2 can't see |
+| `limit-noisy` | 1,000 | 100 tests that fail on their own at 20%; 1 outage of a service of 30 | 0 / 20.1 / 49.9 | What R2 can't see |
 | `limit-young` | 1,000 | 1 outage of a service of 100, its first record drawn from 1 to 5 | 0 / 20.0 / 53.3 | What R2 can't see while the history is young |
+| `limit-small` | 1,000 | 3 outages of one service of 20 | 0 / 20.1 / 49.9 | How much does R2 see of a small outage? |
+| `limit-tail` | 1,000 | 1 outage of a service of 100, of 2 records, and one more record in which 8 of its k tests still fail | 0 / 20.2 / 50.0 | What stays outside a mass failure while a service recovers |
 
 0.1.1 also accuses when the pass came **before** the failure ([4.3](detection-model.md#43-mass-failures)). Where the first record is drawn from 11 on, a commit of the outage has a run outside the outage, before or after it, in 0 / 39.9 / 83.2% of the cases, and in `across-runs` in 0 / 100 / 100%.
 
 Why these numbers:
 
 * **200, 500, 1,000 and 2,000 tests.** The holes depend on the size of the suite: 60 tests are 30% of 200 and 6% of 1,000.
-* **A service of 60 in 200.** 70% of it is 42 tests, so every outage passes the 20% rule of 0.1.1, and H2 is the only thing that can show.
+* **A service of 60 in 200.** 70% of it is 42 tests, so every outage passes the 20% rule of 0.1.1, and H12 can't show there.
 * **Services of 72 to 150 in 1,000.** Between 5.1% and 15% of the suite fail: always under the 20% of 0.1.1.
 * **Services of 40, 80, 150 and 300.** From 2.8% to 30% of the suite, on both sides of 20%.
 * **4 outages, and 6.** A recurring group needs 3; 4 is the number in the existing benchmark, and 6 gives four services the chance to repeat.
 * **Outages of 1 to 3 records, from record 11.** Long enough to reach into the next run, and late enough for R2 to have its 5 known runs. `limit-young` shows what happens before that.
-* **Groups of 4, 8, 15, 40 and 100.** 4 is below the 5 of a mass failure and 8 is below the 10 of R2, so in 500 tests the rules can't find either: these scenarios show what that costs. 15 and 40 are below 20% of 500, and 100 is exactly 20%.
+* **Groups of 4, 8, 15, 40 and 100.** 4 is below the 5 of a mass failure, and 8 is below the 10 of R2, which it reaches only together with other failures. So a group of 4 is rarely found and one of 8 not reliably: its tests can still be `flaky` one by one and show as a cluster. 15 and 40 are below 20% of 500, and 100 is exactly 20%.
 * **R of 2%, 5% and 20%.** About 4, 10 and 40 failures of the group in 200 records. At 2% some seeds have fewer than the 3 that a group needs, and nothing can find those.
 * **100 at 1% and 100 at 5%.** A usual of about 6 failures for each record, so a mass failure by R2 needs about 18.
+* **Bursts of 8 times, in 5% of records.** About 48 of the 2,000 fail in a burst, far above 18 and far below the 400 of the 20% rule. Both numbers are a guess at a loaded machine.
+* **A service of 30 among 100 tests at 20%.** About 20 fail on their own, so R2 needs about 60, and an outage adds only 21 to 30.
+* **A service of 20.** 14 to 20 tests fail, and with the background R2 needs about 18.
 * **60 of 500.** 12%: a mass failure by R2 and not by the 20% rule, so it tests whether R3 delays `broken`.
 
-The two `limit` scenarios are reported and are **not** part of the success criteria, because the rules are known not to cover them.
+The four `limit` scenarios are reported and are **not** part of the success criteria, because the rules are known not to cover them fully.
 
 ### Labels
 
@@ -274,9 +290,10 @@ A test can be both shared cause and flaky alone.
 * **False accusations.** An outage, stable or broken test that is called `flaky` or `suspect`. Counted at record 200 and at any record. For each, also the number of seeds with at least one, because the tests of one outage do not fail independently.
 * **Recall** of the flaky-alone tests at record 200: called `flaky`, and called `flaky` or `suspect`.
 * **Records until `broken`.** For each broken test, the number of the first record with the status `broken`, counted from the first record of commit B. Tests never called are counted.
+* **Verdicts at a break.** For each broken test, the verdict it gets in the first record of commit B, judged with that record as the current run and the records before it as history, as `gate --history` judges it. Counted by verdict. Shown, with no limit.
 * **Items** at record 200. For 0.1.1 they are its clusters, and later its groups and clusters. An item **matches** a group of the scenario when at most 20% of its tests are not in that group.
   * A group is **found** when an item that matches it holds at least 80% of its tests. Shown for each scenario as the seeds in which it was found, beside the seeds in which the group failed together in 3 or more runs.
-  * An item that matches no group is an **outage item** when more than half of its tests are outage tests, and otherwise an **unmatched item**. Outage items are shown and not judged: "these tests keep failing together" is true of them. Unmatched items are counted against the detector.
+  * An item that matches no group is an **outage item** when at most 20% of its tests are outside one service that had an outage, and otherwise an **unmatched item**. Outage items are shown and not judged: "these tests keep failing together" is true of them. Unmatched items are counted against the detector.
 * **Named nowhere.** A shared-cause test that is in no item and is not `broken`, `flaky` or `suspect`. This keeps a detector from gaining by saying nothing.
 * A shared-cause test called `flaky` or `suspect` on its own is counted and shown. It is not called wrong.
 
@@ -286,11 +303,11 @@ For `once-large`, the counts are also shown apart for the seeds in which a commi
 
 ### Success criteria
 
-Criteria 1, 3 and 4 hold in **each of the three shapes**, not only in (b).
+Criteria 1, 3 and 4 hold in **each scenario and each of the three shapes**, not only in (b) and not only pooled.
 
-1. No outage test is called `flaky`, at any record, in any seed, in the existing benchmark or in any scenario but the two `limit` ones. `suspect` at record 200 is below 1% of the outage results, one result for each outage test and seed.
+1. No outage test is called `flaky`, at any record, in any seed, in the existing benchmark or in any scenario but the `limit` ones. `suspect` at record 200 is below 1% of the outage results, one result for each outage test and seed.
 2. On the existing benchmark, no category other than outage changes in any seed.
-3. In `flaky-large` and `flaky-large-outage`, the recall of the flaky-alone tests over all seeds is at most 1 percentage point below that of 0.1.1, for `flaky` and for `flaky` or `suspect`.
+3. In `flaky-large`, `flaky-large-outage` and `flaky-bursts`, the recall of the flaky-alone tests over all seeds is at most 1 percentage point below that of 0.1.1, for `flaky` and for `flaky` or `suspect`.
 4. In `break-fixed` and `break-never`, each broken test is `broken` at the same record as with 0.1.1, or one record later at most.
 5. The share of groups found is reported as it is, with the misses. It has no limit to pass.
 6. Files written by 0.1.0 and 0.1.1 are read, and written back with the same bytes.
@@ -301,7 +318,8 @@ Criteria 1, 3 and 4 hold in **each of the three shapes**, not only in (b).
 ### What this benchmark can't show
 
 * It is made up, by the same people who wrote the rules.
-* Its failures are independent from record to record at a fixed rate. Real ones come in bunches.
+* The criteria don't require any group to be found (criterion 5), so a detector that applies R3 and shows no group would pass criteria 1 to 4. For that reason "named nowhere" and unmatched items are always shown beside the values of 0.1.1.
+* Apart from `flaky-bursts`, its failures are independent from record to record at a fixed rate. Real ones come in bunches.
 * An outage fails the same tests in all of its records, and hits one service at a time.
 * One job, no shards, no runner retries and no runner that is lost.
 * Each scenario has one kind of trouble, or two. A real suite has all of them at once.
