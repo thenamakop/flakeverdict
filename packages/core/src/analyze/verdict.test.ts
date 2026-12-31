@@ -4,6 +4,7 @@ import { mergeHistories, recordOnly } from '../history/merge.js';
 import type { NewRecord, Row, RunRecord, StoredAttempt } from '../history/record.js';
 import { madeRecord } from '../history/testing.js';
 import { keyOf } from '../ingest/normalize.js';
+import { analyze } from './analyze.js';
 import { DEFAULT_SETTINGS } from './settings.js';
 import { verdicts } from './verdict.js';
 
@@ -304,22 +305,39 @@ describe('a failure of a test of a group', () => {
     Object.fromEntries(Array.from({ length: count }, (_, i) => [i, attempts]));
   const outages: Run[] = Array.from({ length: 3 }, () => ({ t: together('aP') }));
 
+  /** The report of this run: `analyze` works out the groups, and adds the fact about them. */
+  function reported(history: History, now: NewRecord[]) {
+    const { failures, groups } = analyze(history, { ...OPTIONS, current: now });
+    const found = failures.find((v) => v.id === ID);
+    if (!found) throw new Error('no verdict');
+    return { ...found, groups: groups.map((g) => [g.tests.length, g.runs]) };
+  }
+
   test('failed together, passed on re-run, and says which group', () => {
-    expect(judged(outages, current({ t: together('aP') }))).toMatchObject({
+    expect(reported(past(outages), current({ t: together('aP') }))).toMatchObject({
       verdict: 'transient-mass-failure',
       facts: ['in a group of 5 tests that failed together in 3 runs'],
+      groups: [[5, 3]],
     });
   });
 
   test('a near-total failure is no failure of the group', () => {
-    expect(judged(outages, current({ t: together('aP', 9) })).facts).toEqual([
+    expect(reported(past(outages), current({ t: together('aP', 9) })).facts).toEqual([
       'these tests failed together in 1 run',
     ]);
   });
 
-  test('the current run does not count toward the group', () => {
-    expect(judged(outages.slice(1), current({ t: together('aP') })).facts).toEqual([
-      'these tests failed together in 3 runs',
-    ]);
+  test('a run that the history does not hold does not count toward the group', () => {
+    const found = reported(past(outages.slice(1)), current({ t: together('aP') }));
+    expect(found.facts).toEqual(['these tests failed together in 3 runs']);
+    expect(found.groups).toEqual([]);
+  });
+
+  test('the fact shows the numbers of the group item, also when the history holds this run', () => {
+    const now = current({ t: together('aP') });
+    const held = mergeHistories([past(outages.slice(1)), recordOnly(now[0] as NewRecord, 1)]);
+    const found = reported(held, now);
+    expect(found.groups).toEqual([[5, 3]]);
+    expect(found.facts[0]).toBe('in a group of 5 tests that failed together in 3 runs');
   });
 });

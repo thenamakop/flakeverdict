@@ -4,7 +4,7 @@ import { type Alias, mergeHistories, recordOnly } from '../history/merge.js';
 import { allIterations, isFailure, type NewRecord, type RunRecord } from '../history/record.js';
 import { compare } from '../ingest/normalize.js';
 import { type StoredFingerprint, sameFailure } from './fingerprint.js';
-import { groupsOf, type TestGroup } from './groups.js';
+import type { TestGroup } from './groups.js';
 import { isNearTotal, type MassFailure, massFailures } from './mass.js';
 import { type Observed, observe } from './observe.js';
 import type { Settings } from './settings.js';
@@ -73,6 +73,33 @@ export interface Judged {
   massFailures: MassFailure[];
   /** Not the results themselves: they are large, and `analyze` goes on to read its own. */
   observed: Pick<Observed, 'records' | 'ambiguous' | 'collisions'>;
+  /**
+   * The tests whose verdict a group may explain: they failed together, in a mass failure that is
+   * not near-total, and passed again. Their first fact is the one a group replaces.
+   */
+  mayBeGrouped: Set<string>;
+  /** What was counted: runs, or iterations of `rerun`. */
+  unit: 'run' | 'iteration';
+}
+
+/**
+ * Says of a verdict that its test is of a group (design 4.7). The groups are those of the report,
+ * so that the fact and the group item show the same numbers.
+ */
+export function withGroups(
+  { verdicts, mayBeGrouped, unit }: Judged,
+  groups: readonly TestGroup[],
+): Verdict[] {
+  const groupOf = new Map(
+    groups.flatMap((group) => group.tests.map((test) => [test, group] as const)),
+  );
+  return verdicts.map((one) => {
+    const group = mayBeGrouped.has(one.id) ? groupOf.get(one.id) : undefined;
+    if (!group) return one;
+    const runs = counted(group.runs, unit);
+    const fact = `in a group of ${group.tests.length} tests that failed together in ${runs}`;
+    return { ...one, facts: [fact, ...one.facts.slice(1)] };
+  });
 }
 
 /** `history` is the trusted history. `current` holds the records of this workflow run. */
@@ -100,14 +127,6 @@ export function verdicts(
   );
   const past = new Map(before.tests.map((t) => [t.id, t]));
   const together = new Map<number, MassFailure>(mass.list.map((m) => [m.at, m]));
-  // The groups of the history, worked out only when a failure may be one of theirs.
-  let groups: Map<string, TestGroup> | undefined;
-  const groupOf = (id: string): TestGroup | undefined => {
-    groups ??= new Map(
-      groupsOf(before, settings).groups.flatMap((g) => g.tests.map((test) => [test, g] as const)),
-    );
-    return groups.get(id);
-  };
 
   const result: Judged = {
     verdicts: [],
@@ -118,6 +137,8 @@ export function verdicts(
       ambiguous: observed.ambiguous,
       collisions: observed.collisions,
     },
+    mayBeGrouped: new Set(),
+    unit,
   };
   // An ambiguous row is in nobody's results, so its failures are counted from the records.
   const rows = new Map<string, { results: number; failed: boolean }>();
@@ -188,13 +209,9 @@ export function verdicts(
         const m = together.get(s.at);
         return m !== undefined && !isNearTotal(m, settings);
       });
-      const group = outOfMany ? groupOf(id) : undefined;
+      if (outOfMany) result.mayBeGrouped.add(id);
       const most = Math.max(...failed.map((s) => together.get(s.at)?.togetherRuns ?? 1));
-      facts.push(
-        group
-          ? `in a group of ${group.tests.length} tests that failed together in ${counted(group.runs, unit)}`
-          : `these tests failed together in ${counted(most, unit)}`,
-      );
+      facts.push(`these tests failed together in ${counted(most, unit)}`);
     }
     // A failure that only the second line of R2 puts in a mass failure, and that has not passed.
     const surges = open.flatMap((s) => {

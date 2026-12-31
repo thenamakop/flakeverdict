@@ -13,7 +13,7 @@ import { groupsOf, markRecurring } from './groups.js';
 import { compareImpact, type Impact, impact } from './impact.js';
 import { readSettings, type Settings } from './settings.js';
 import { type Statuses, statuses } from './status.js';
-import { verdicts } from './verdict.js';
+import { verdicts, withGroups } from './verdict.js';
 
 export interface AnalyzeOptions {
   /** The records of this workflow run. They get verdicts and add nothing to any status. */
@@ -248,7 +248,7 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
       ...counts,
       notTests: current.reduce((sum, { notTests = 0 }) => sum + notTests, 0),
     },
-    failures: judged?.verdicts ?? [],
+    failures: judged ? withGroups(judged, found.groups) : [],
     unjudged: judged?.unjudged ?? [],
     failureGroups: groupByFingerprint(currentFailures(current, own.observed.current)),
     massFailures,
