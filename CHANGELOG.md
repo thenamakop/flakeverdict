@@ -2,6 +2,15 @@
 
 All notable changes to this project are written down here. The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version numbers follow [Semantic Versioning](https://semver.org/). Before 1.0.0, a minor version may change behaviour.
 
+## [Unreleased]
+
+No status, measured number or file format changed.
+
+### Added
+
+* The limits now say that one outage in a large suite, or an outage that lasts over several runs, can mark many tests `flaky`.
+* A second benchmark, for tests that fail together (`bench/groups/`), and the proposed rules that it will judge ([ADR 0018](docs/adr/0018-shared-failures-as-one-item.md)). The rules are not built.
+
 ## [0.1.1] - 2026-12-31
 
 No status, measured number or file format changed.

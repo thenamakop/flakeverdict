@@ -1911,6 +1911,7 @@ As in 11.4, a CI step that runs `rerun` directly fails with the codes below.
 
 These are accepted, and the user documentation lists them:
 
+* **An outage can mark healthy tests `flaky`** (sections 4.3 and 7.5). An outage that fails less than 20% of the suite is no mass failure, so its tests are judged one by one, and an outage that lasts into the next run confirms its own first failure. Either way the tests are `flaky` once they also pass on that commit. Look at the tests that failed together before you quarantine them. [Shared failures](shared-failures.md) proposes rules for this.
 * **"Re-run all jobs" hides what the earlier attempt saw.** GitHub deletes its artifacts, so a test that failed and then passed on one commit is not found, unless another run had saved the first attempt's record in between. On the default branch that record is lost for the history too. "Re-run failed jobs" keeps it (section 8.3).
 * **A `gate` process that is killed from outside turns the step red,** even if the tests passed (section 11.1). It can't choose its exit code. This is the safe direction.
 * **The Action proves only that a report was written during this job.** A report from an earlier step of the same job, or one that is checked in to the repository, still looks fresh (section 11.2). `flakeverdict gate -- <test command>` does not have this gap and is recommended.

@@ -149,6 +149,7 @@ The core rule: if the same test both passed and failed on the same commit, it is
 
 ## Limits
 
+* **An outage can mark healthy tests `flaky`.** In a large suite, one outage that fails less than 20% of the tests can mark each of them once they pass again on the same commit, and so can an outage that lasts from one run into the next. Look at the tests that failed together before you quarantine them.
 * **Use "Re-run failed jobs".** It keeps the first attempt. "Re-run all jobs" makes GitHub delete it, so a test that failed and then passed is not seen.
 * **A secret in a test name is stored unmasked** in the history artifact.
 * **The `gate` example also runs when a pull request's description is edited.** That runs the tests again and can turn a flaky failure green. Skipping the job is no fix, because GitHub counts a skipped job as passed.
