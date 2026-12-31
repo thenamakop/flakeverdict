@@ -114,6 +114,8 @@ The current run is judged against the usual of the history, and does not count i
 
 The values are chosen on the settings seeds only, before the reported run. `clusterSimilarity` and `totalShare`, the 80% of near-total failures, are not varied.
 
+**Chosen on 31 December 2026: the defaults.** On the settings seeds, all scenarios and all three shapes, they meet criteria 1, 3, 4 and 8, and on seeds 1 to 5 of the existing benchmark criterion 2. So no tried value replaces one. The tables are in `bench/tables/groups/settings-rules/`, with each tried value on its own in `tried.md`. No reported seed has run.
+
 **Limits of R2.** They are accepted and will be documented:
 
 * A suite that fails a lot by itself hides a small mass failure: with a usual of 20, fewer than 60 failures are ordinary.
