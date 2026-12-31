@@ -210,26 +210,26 @@ export function massFailures(
 
   const runOf = (m: number) =>
     (observed.records[(list[m] as MassFailure).at] as RunRecord).key.runId;
-  const known = new Map<number, boolean>();
   const similar = (a: number, b: number): boolean => {
-    const key = a * list.length + b;
-    let same = known.get(key);
-    if (same === undefined) {
-      const [few, many] = [list[a], list[b]]
-        .map((m) => (m as MassFailure).states)
-        .sort((x, y) => x.size - y.size) as [Map<string, MassState>, Map<string, MassState>];
-      let both = 0;
-      for (const id of few.keys()) if (many.has(id)) both++;
-      same = both / (few.size + many.size - both) >= SAME_GROUP;
-      known.set(key, same);
-    }
-    return same;
+    const x = (list[a] as MassFailure).states;
+    const y = (list[b] as MassFailure).states;
+    const [few, many] = x.size < y.size ? [x, y] : [y, x];
+    let both = 0;
+    for (const id of few.keys()) if (many.has(id)) both++;
+    return both / (few.size + many.size - both) >= SAME_GROUP;
   };
-  // TODO: index the mass failures by test. Every pair is compared, which is too slow once a
-  // history holds hundreds of them.
-  list.forEach((mass, a) => {
-    const runs = new Set(list.flatMap((_, b) => (a === b || similar(a, b) ? [runOf(b)] : [])));
-    mass.togetherRuns = runs.size;
+  // TODO: index the mass failures by test. Every pair is compared, which takes seconds once a
+  // history holds thousands of them.
+  const runs = list.map((_, m) => new Set([runOf(m)]));
+  for (let a = 0; a < list.length; a++) {
+    for (let b = a + 1; b < list.length; b++) {
+      if (!similar(a, b)) continue;
+      (runs[a] as Set<string>).add(runOf(b));
+      (runs[b] as Set<string>).add(runOf(a));
+    }
+  }
+  list.forEach((mass, m) => {
+    mass.togetherRuns = (runs[m] as Set<string>).size;
   });
 
   const byPosition = new Map(list.map((m) => [m.at, m.states]));

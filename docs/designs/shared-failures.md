@@ -222,7 +222,7 @@ In JSON, an added field `groups`. `tests` keeps every test that has a row today,
 
 **`gate`.** Quarantine stays per test: a failing test of a group needs its own entry. A new group does not fail `--fail-on-new-flaky`. That option counts the verdict "flaky on this commit" only, and by R3 a failure in a mass failure can't get it.
 
-**What changes on a pull request.** With a history that has records of the same source, a change that makes many tests fail at once, far above the usual, is now a mass failure, also below 20% of the suite. A test that stays failed keeps the verdict it had, such as "new failure", with one more fact, and `gate` fails as before. What does change is a test that passes on a retry: its verdict is "failed together, passed on re-run" where 0.1.1 said "flaky on this commit", and `--fail-on-new-flaky` passes. So a change that adds one race to that many tests is no longer caught by that option.
+**What changes on a pull request.** With a history that has records of the same source, a change that makes many tests fail at once, far above the usual, is now a mass failure, also below 20% of the suite. A test that stays failed keeps the verdict it had, such as "new failure", with one more fact, and with the same words, such as "failed on master before with the same failure" when the latest run of the default branch failed that way. `gate` fails as before. What does change is a test that passes on a retry: its verdict is "failed together, passed on re-run" where 0.1.1 said "flaky on this commit", and `--fail-on-new-flaky` passes. So a change that adds one race to that many tests is no longer caught by that option.
 
 **Limit of `gate` without history.** The Action's `gate` reads no history, and the command reads one only with `--history`. Without one there is no usual, so only the first line of R2 applies: an outage of less than 20% of the suite that passed on a runner retry still fails `--fail-on-new-flaky`, as in 0.1.1. The other option was to treat 10 or more retried tests as a mass failure without any history. It was not taken, because it would hide that many new flaky tests in a large suite.
 
@@ -381,6 +381,7 @@ On 31 December 2026 the maintainer tried prototypes of R1 to R3 on hand-made his
 ## Changes
 
 * **31 December 2026, after the review of the code.** One limit was written down: with a history that CI made, `gate` and `analyze` apply only the first line of R2 to the run that they judge. The section on pull requests had said "with a history" without that condition. No rule changed.
+  * **The latest failure on the default branch.** Where only the second line had made the latest run of the default branch a mass failure, a pull request that failed the same tests in the same way was told "new failure". Such a failure now counts for those words, as [4.7](detection-model.md#47-verdict) says of all facts from history. No status changes.
 
 * **31 December 2026, after the review of the first measurements.** Two rules of [What a user sees](#what-a-user-sees) changed, and the limits of R1 and R3 were written down. No scenario, score or criterion changed.
   * **Rows.** A test of a group had no row of its own. It now keeps the row when it has a status from its own failures, because it would lose its evidence and cost. This is common where flaky tests fail in bursts.

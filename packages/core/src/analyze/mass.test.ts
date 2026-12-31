@@ -263,6 +263,13 @@ describe('how many runs much the same tests failed in', () => {
     expect(result.massFailures.map((m) => m.togetherRuns)).toEqual([3, 3, 3]);
   });
 
+  test('thousands of mass failures are compared without running out of room', () => {
+    const many = Array.from({ length: 4200 }, () => ({ failing: all(range(0, 5)) }));
+    const { list } = massFailures(observe(history(many, 5)), DEFAULT_SETTINGS);
+    expect(list).toHaveLength(4200);
+    expect(list.every((mass) => mass.togetherRuns === 4200)).toBe(true);
+  }, 60_000);
+
   test('re-runs of one workflow run count once', () => {
     const fails = (attempt: number): Run => ({ failing: outage, rerunOf: 0, attempt });
     const result = analyzed([{ failing: outage }, fails(2), fails(3), { rerunOf: 0, attempt: 4 }]);

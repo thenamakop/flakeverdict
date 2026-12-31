@@ -693,7 +693,7 @@ Each test with a failure in the current run gets a verdict. The first match appl
 
 Ambiguous ids, colliding records and run problems get no verdict and are listed separately.
 
-* **The second line of 4.3 weakens no verdict.** A failure that only it puts in a mass failure, and that has not passed, is judged by the other orders, with one more fact: "60 tests failed together, far more than usual: a real break or an outage".
+* **The second line of 4.3 weakens no verdict.** A failure that only it puts in a mass failure, and that has not passed, is judged by the other orders, with one more fact: "60 tests failed together, far more than usual: a real break or an outage". Such a failure on the default branch is still the latest failure there, although it is left out of the sample: a test that failed the same way in the latest run of `master` is not called new.
 * **A test of a group** (7.5) gets the first verdict with the fact "in a group of 40 tests that failed together in 5 runs".
 * **A verdict never changes the build result.** Every failure stays red unless section 11 allows a quarantine entry to apply.
 * **Facts from history are shown with the verdict,** without a conclusion: "failed 4 of 200 runs on master, same failure fingerprint". For a suspect test, or one that failed only in the latest run on master, the verdict stays "new failure" and the fact is listed. Where the latest failure on master has the same fingerprint, the words are not "new failure", which would contradict that fact, but "failed on master before with the same failure". The verdict itself, its code in the report and the rules do not change.

@@ -276,6 +276,26 @@ describe('a mass failure that only the second line finds', () => {
   }
   const FACT = '10 tests failed together, far more than usual: a real break or an outage';
 
+  /** The default branch: 5 quiet runs, then its latest, in which 10 tests fail with `a`. */
+  function afterMain(attempts: string) {
+    const main = Array.from({ length: 6 }, (_, n) =>
+      recordOnly(record(n, n < 5 ? {} : { t: failing(10, 'a') }, WIDE), 1),
+    );
+    const run = { commit: 'pr', runId: '500', t: failing(10, attempts) };
+    const history = mergeHistories(main as [History, ...History[]]);
+    const result = verdicts(history, [record(500, run, WIDE)], OPTIONS);
+    return result.verdicts.find((v) => v.id === WIDE[0]);
+  }
+
+  test('failed on the branch with the same failure in its latest run: not called new', () => {
+    expect(afterMain('a')).toMatchObject({
+      verdict: 'new',
+      text: 'failed on master before with the same failure',
+      facts: [FACT],
+    });
+    expect(afterMain('b')?.text).toBe('new failure on this PR');
+  });
+
   test('every retry fails: the verdict stays, with one more fact', () => {
     expect(retried(5, 10, 'aaa')).toMatchObject({ verdict: 'new', facts: [FACT] });
   });

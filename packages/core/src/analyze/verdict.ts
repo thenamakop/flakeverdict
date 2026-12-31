@@ -6,7 +6,7 @@ import { compare } from '../ingest/normalize.js';
 import { type StoredFingerprint, sameFailure } from './fingerprint.js';
 import type { TestGroup } from './groups.js';
 import { isNearTotal, type MassFailure, massFailures } from './mass.js';
-import { type Observed, observe } from './observe.js';
+import { type Observed, observe, type Seen } from './observe.js';
 import type { Settings } from './settings.js';
 import { statuses, statusOf, type TestStatus } from './status.js';
 
@@ -172,14 +172,22 @@ export function verdicts(
     const state = (at: number) => together.get(at)?.states.get(id);
     // Failures that an outage explains are not compared.
     const open = failed.filter((s) => state(s.at) !== 'transient');
-    const failures: StoredFingerprint[] = open.flatMap((s) => {
+    const printsOf = (s: Seen): StoredFingerprint[] => {
       const rules = (observed.records[s.at] as RunRecord).fingerprintRules;
       return s.attempts.filter(isFailure).map((a) => ({ fingerprint: a.fingerprint, rules }));
-    });
+    };
+    const failures = open.flatMap(printsOf);
     const known: TestStatus | undefined = past.get(id);
+    // The latest failure on the branch. The second line of R2 weakens no verdict (design 4.7), so
+    // a failure that only it leaves out of the sample is still that failure.
+    const latest = seen.findLast(
+      (s) => !own(observed.records[s.at] as RunRecord) && s.attempts.some(isFailure),
+    );
+    const leftOut = latest && together.get(latest.at)?.surge && state(latest.at) !== 'transient';
+    const onBranch = leftOut ? printsOf(latest)[0] : known?.lastFailure;
     const allMatch = (candidates: readonly StoredFingerprint[]): boolean =>
       failures.length > 0 && failures.every((f) => candidates.some((c) => sameFailure(f, c)));
-    const lastMatches = allMatch(known?.lastFailure ? [known.lastFailure] : []);
+    const lastMatches = allMatch(onBranch ? [onBranch] : []);
     const flakyMatches = allMatch(known?.evidence?.fingerprints ?? []);
     /** Why these can't be told apart from the current failures, or null if they can (7.2). */
     const unknown = (candidates: readonly StoredFingerprint[]): string | null => {
@@ -224,7 +232,7 @@ export function verdicts(
     }
     if (known && verdict === 'new') {
       if (known.status === 'broken' && !lastMatches) {
-        const why = unknown(known.lastFailure ? [known.lastFailure] : []);
+        const why = unknown(onBranch ? [onBranch] : []);
         facts.push(
           why === null
             ? `already failing on ${branch} with a different failure`

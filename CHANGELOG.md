@@ -22,6 +22,7 @@ Statuses change where tests fail together. The history format does not change. T
 ### Fixed
 
 * `gate -- <command>` no longer rejects the report that the command wrote when the system clock went back while it ran. With `--fail-on-new-flaky`, such a rejection let a run with a new flaky test pass.
+* A history with more than about 4,000 mass failures, which a long history of many shards can hold, is analyzed and compacted. It stopped with `RangeError: Map maximum size exceeded`, also in 0.1.1.
 
 ### Known limits
 
