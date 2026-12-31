@@ -84,27 +84,41 @@ function usualOf(pool: readonly Known[], runId: string, settings: Settings): num
   return others.length % 2 ? at(half) : (at(half - 1) + at(half)) / 2;
 }
 
+/** By record position, made once: `settle` reads them for every result of every failed test. */
+interface Keys {
+  platforms: readonly string[];
+  /** Null without a commit. */
+  commits: readonly (string | null)[];
+}
+
+function keysOf(records: readonly RunRecord[]): Keys {
+  const platforms = records.map(platformKey);
+  const commits = records.map(({ commit }, at) =>
+    commit === null || commit === undefined ? null : `${platforms[at]} ${commit.sha}`,
+  );
+  return { platforms, commits };
+}
+
 /** Settles each mass failure of one test by all its results. */
 function settle(
   seen: readonly Seen[],
   massAt: ReadonlySet<number>,
   observed: Observed,
+  { platforms, commits }: Keys,
 ): Map<number, 'transient' | 'confirmed' | 'unsettled'> {
-  const record = (at: number) => observed.records[at] as RunRecord;
   const order = (at: number) => {
-    const sha = record(at).commit?.sha;
+    const sha = (observed.records[at] as RunRecord).commit?.sha;
     return sha === undefined ? at : (observed.firstOf.get(sha) as number);
   };
-  const keyOf = (at: number) => {
-    const sha = record(at).commit?.sha;
-    return sha === undefined ? null : `${platformKey(record(at))} ${sha}`;
-  };
-  // By environment and commit: the last pass, and how many records have failed since it.
+  const keyOf = (at: number) => commits[at] as string | null;
+  // By environment and commit: the last pass, and how many records have failed since it. Only
+  // the commits of these mass failures are asked about.
+  const asked = new Set([...massAt].map(keyOf));
   const lastPass = new Map<string, number>();
   const failing = new Map<string, number>();
   for (const one of seen) {
     const key = keyOf(one.at);
-    if (key === null) continue;
+    if (key === null || !asked.has(key)) continue;
     // A pass clears the earlier failures, so they confirm nothing after it. That includes a
     // failure that passed on a retry in its own record.
     if (passed(one)) {
@@ -127,7 +141,7 @@ function settle(
     let confirmed = key !== null && (failing.get(key) ?? 0) > 1;
     for (let j = i + 1; !confirmed && j < seen.length; j++) {
       const next = seen[j] as Seen;
-      if (platformKey(record(next.at)) !== platformKey(record(one.at))) continue;
+      if (platforms[next.at] !== platforms[one.at]) continue;
       if (order(next.at) < order(one.at)) continue; // a re-run of an older commit
       if (passed(next)) break;
       confirmed = next.attempts.some(isFailure);
@@ -184,9 +198,10 @@ export function massFailures(
       else massesOf.set(id, [m]);
     }
   });
+  const keys = keysOf(observed.records);
   for (const [id, masses] of massesOf) {
     const at = new Set(masses.map((m) => (list[m] as MassFailure).at));
-    const states = settle(observed.tests.get(id) as Seen[], at, observed);
+    const states = settle(observed.tests.get(id) as Seen[], at, observed, keys);
     for (const m of masses) {
       const mass = list[m] as MassFailure;
       mass.states.set(id, states.get(mass.at) as MassState);

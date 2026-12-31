@@ -68,12 +68,18 @@ export function events(
     for (const print of series.prints) own.prints.add(print);
   };
 
+  // Only a test that failed in one of them can have an event.
+  const failedInOne = new Set([...masses.values()].flatMap((mass) => [...mass.states.keys()]));
+  // By record position: the system and architecture.
+  const wheres = observed.records.map(({ platform }) =>
+    JSON.stringify([platform.os, platform.arch]),
+  );
   for (const [id, seen] of observed.tests) {
-    if (observed.ambiguous.has(id)) continue;
+    if (observed.ambiguous.has(id) || !failedInOne.has(id)) continue;
     const open = new Map<string, Series>(); // by system and architecture
     for (const one of seen) {
-      const { platform, key } = record(one.at);
-      const where = JSON.stringify([platform.os, platform.arch]);
+      const { key } = record(one.at);
+      const where = wheres[one.at] as string;
       let series = open.get(where);
       const passed = one.attempts.some((a) => a.outcome === 'passed');
       const [first] = one.attempts;
@@ -82,8 +88,8 @@ export function events(
         open.set(where, series);
         series.newest = Math.max(series.newest, order(one.at));
         if (masses.get(one.at)?.states.has(id)) series.run ??= key.runId;
-        for (const a of one.attempts.filter(isFailure)) {
-          if (a.fingerprint !== null) series.prints.push(a.fingerprint);
+        for (const a of one.attempts) {
+          if (isFailure(a) && a.fingerprint !== null) series.prints.push(a.fingerprint);
         }
         // A pass on a retry ends it, whatever the commit.
         if (!passed) continue;

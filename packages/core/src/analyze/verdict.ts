@@ -71,7 +71,8 @@ export interface Judged {
   unjudged: Unjudged[];
   /** Of the history and the current run together, and what they were worked out from. */
   massFailures: MassFailure[];
-  observed: Observed;
+  /** Not the results themselves: they are large, and `analyze` goes on to read its own. */
+  observed: Pick<Observed, 'records' | 'ambiguous' | 'collisions'>;
 }
 
 /** `history` is the trusted history. `current` holds the records of this workflow run. */
@@ -108,7 +109,16 @@ export function verdicts(
     return groups.get(id);
   };
 
-  const result: Judged = { verdicts: [], unjudged: [], massFailures: mass.list, observed };
+  const result: Judged = {
+    verdicts: [],
+    unjudged: [],
+    massFailures: mass.list,
+    observed: {
+      records: observed.records,
+      ambiguous: observed.ambiguous,
+      collisions: observed.collisions,
+    },
+  };
   // An ambiguous row is in nobody's results, so its failures are counted from the records.
   const rows = new Map<string, { results: number; failed: boolean }>();
   for (const { record, list } of current) {
