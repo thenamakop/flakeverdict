@@ -29,7 +29,7 @@ R1 and R3 use "mass failure" in the wider sense of R2.
 **Which failures belong together.** The rule does not use the states transient, unsettled and confirmed. "Confirmed" only means that the test failed again without a pass in between. An outage that covers both runs of one commit therefore has nothing but confirmed failures, and counting by state would lose it. The rule counts events instead.
 
 * A **series** is the failures of one test, on one operating system and architecture, that no pass separates. The records are read in the order of 4.1, with every run attempt, and a record holds a failure when the test's first attempt failed in it.
-* A pass **ends** a series when it is on the same operating system and architecture, and on the newest commit that has failed in the series or a later one. This is how 4.4 reads passes for `broken`. Local changes do not matter here, so that several runs with different edits on one commit make no more than one event. Commits are ordered by their first record. A re-run of an older commit that passes therefore does not cut one break into two. A pass in the same record as the failure, on a runner retry, ends the series there. When a commit is not known, the record's own position takes its place.
+* A pass **ends** a series when it is on the same operating system and architecture, and on the newest commit that has failed in the series or a later one. This is how 4.4 reads passes for `broken`. Local changes do not matter here, so that several runs with different edits on one commit make no more than one event. Commits are ordered by their first record. A re-run of an older commit that passes therefore does not cut one break into two. A pass in the same record as the failure, on a runner retry, always ends the series there, whatever its commit. When a commit is not known, the record's own position takes its place.
 * A skip, or a record without the test, neither starts nor ends a series.
 * A series is **one event** when at least one of its failures lies in a mass failure that is not near-total (80% of the tests that ran). It stays one event whatever the states of its failures are and however long it lasts.
 * The event belongs to the workflow run of the **first failure of the series that lies in such a mass failure**.
@@ -45,6 +45,8 @@ A commit that broke many tests is therefore one event for each of them, however 
 * the links are taken from the strongest to the weakest, ties by test id, so the same history always gives the same groups.
 
 A group needs at least `massMinFailures` (5) tests. Linked tests that are fewer are no group: they are not left out of the clusters and are shown as if R1 did not exist. This is checked after the links have been followed to the end. Without it, small false groups appear while a commit keeps many tests broken: every record is then a mass failure, and tests that are flaky on their own fail in several of those runs together. A group's **id** is the first of its test ids in sort order, so it stays the same while that test is a member. The tests of a group need not have failed in the same runs every time: a test that joins in 4 of 5 of them is still linked.
+
+**The limit of the search.** A large outage can give events to thousands of tests, and comparing every pair of them does not end well. Tests whose events are in exactly the same runs are one **class**, which costs one, however many tests it holds. Only tests with events in at least `recurringRuns` runs are searched. Their classes are taken with the most tests first, then the most runs, then the first test id, for as long as the pairs of classes, counted once for each run that both have, stay within `clusterPairs` (12,500,000), the limit of clusters. The tests of the other classes are in no group, and the report warns "grouped N of M tests". They still get no `flaky` from their mass failures, because R3 needs no group.
 
 **What a group means.** It says that these tests keep failing together. It does not name the cause, which may be a shared fixture that is flaky or a service that goes down again and again. flakeverdict can't tell these two apart, and asks a person to look once.
 
@@ -145,7 +147,7 @@ The state "recurring" no longer makes a failure count. It marks a transient fail
 
 ### What a user sees
 
-A group is one item in every output. It says how many tests, in how many runs, since when, what they have in common, and the tests: the first 20, then the number of the rest. "Runs" are those in which at least two tests of the group have an event, and "since" is the earliest start of a record of the first of them. What they have in common is worked out as for a cluster (7.4), with only the failures of their events. Groups come in a section of their own above the single tests. They are ordered by lost runs (9), counting each lost run in which any test of the group failed, most first, then by number of tests, then by id.
+A group is one item in every output. It says how many tests, in how many runs, since when, what they have in common, and the tests: the first 20, then the number of the rest. "Runs" are those in which at least two tests of the group have an event, and "since" is the earliest start of a record of the first of them. What they have in common is worked out as for a cluster (7.4), with only the failures of their events. Groups come in a section of their own above the single tests. They are ordered by their number of runs, most first, then by their number of tests, most first, then by id.
 
 In text (the examples show fewer than 20 names):
 
@@ -363,4 +365,8 @@ On 31 December 2026 the maintainer tried prototypes of R1 to R3 on hand-made his
 
 ## Changes
 
+* **31 December 2026, before the group search was built.** Three points of R1 were unclear or missing. No scenario, score or criterion changed.
+  * **Order of the groups.** They were to be ordered by lost runs. A failure in a mass failure costs no run (6.2), so that number is about 0 for every group and orders nothing. Groups are now ordered by their runs, then their tests, then their id. It follows that failures of a group are not counted as lost time, which they could be in 0.1.1.
+  * **A pass in the same record.** One sentence ended a series at a pass on a runner retry, and another only at a pass on the newest failed commit or a later one. A retry pass in the same record now always ends the series.
+  * **The limit of the search.** There was none. It is the one under [R1](#r1-a-group-is-one-item). Classes with the most tests go first, so that a large group is not left out for the many small classes of a fuzzy outage.
 * **31 December 2026, after the first run.** "An outage" now says that `limit-tail` draws its first record from 11 to 200 - L, one record earlier than the others, because the record after the outage belongs to it. This was missing from the text. The benchmark has drawn it this way from its first run, and the shares of that scenario in the table were computed with it. No scenario, score or criterion changed.
