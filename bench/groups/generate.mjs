@@ -89,13 +89,19 @@ function ofGroup(plan, commit, draw) {
   return shuffled(members, `${at}:pick`).slice(0, k);
 }
 
+/** How many times as high every rate is in the record at `position`: 1 outside a burst. */
+export function burstAt({ scenario: { bursts }, key, records }, position) {
+  const { commit, draw } = records[position - 1];
+  return bursts && unit(`${key}:${commit}:${draw}:burst`) < bursts.chance ? bursts.factor : 1;
+}
+
 /** The places of the tests that fail in the record at `position`, counted from 1. */
 export function failingAt(plan, position) {
   const { scenario, key, roles, breakAt } = plan;
   const { commit, draw } = plan.records[position - 1];
   const at = `${key}:${commit}:${draw}`;
-  const { bursts, group, breaks } = scenario;
-  const burst = bursts && unit(`${at}:burst`) < bursts.chance ? bursts.factor : 1;
+  const { group, breaks } = scenario;
+  const burst = burstAt(plan, position);
   const failing = new Set();
   const broken =
     breakAt !== null &&
