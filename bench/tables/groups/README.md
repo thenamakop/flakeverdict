@@ -20,6 +20,8 @@ The reports are generated, not produced by a test runner: a seeded draw decides 
 | `groups.md` | Whether the tests of a shared cause are named as one item |
 | `items.md` | Items that are no group of the scenario |
 
+`settings-rules/tried.md` holds each value that the design tries, one at a time with the others at their defaults, in shape (b) and twelve of the scenarios. It is made by `node bench/groups/sensitivity.mjs --base <raw results of 0.1.1>`.
+
 To make those of `settings-rules/` again, which takes well under an hour on 16 processes (those of `settings/` were made before the rules were built, at commit `1dc39be`, so keep them as they are):
 
 ```

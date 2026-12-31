@@ -1,6 +1,7 @@
 // Each tried value of the design, one at a time with the others at their defaults, on the settings
 // seeds in shape (b), as one tracked table:
-//   node bench/groups/sensitivity.mjs --base <results of 0.1.1> [--seeds 1,2]
+//   node bench/groups/sensitivity.mjs --base <results of 0.1.1> [--seeds 1,2] [--concurrency n]
+// --concurrency goes to run.mjs: each process needs memory.
 // The raw results of a value are deleted once it is scored.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -104,7 +105,11 @@ const HEADER = [
 
 function main() {
   const { values } = parseArgs({
-    options: { base: { type: 'string' }, seeds: { type: 'string' } },
+    options: {
+      base: { type: 'string' },
+      seeds: { type: 'string' },
+      concurrency: { type: 'string' },
+    },
   });
   if (!values.base) {
     console.error('usage: sensitivity.mjs --base <results of 0.1.1> [--seeds 1,2]');
@@ -120,6 +125,7 @@ function main() {
     const out = join(work, String(i));
     const args = ['--group', 'settings', '--shape', 'b', '--seeds', seeds.join(',')];
     args.push('--scenario', SCENARIOS_TRIED.join(','), '--out', out, ...set);
+    if (values.concurrency) args.push('--concurrency', values.concurrency);
     // A share of failures far from its rate fails the run, and it would do so for the defaults too.
     execFileSync(process.execPath, [join(here, 'run.mjs'), ...args], { stdio: 'inherit' });
     const pairs = SCENARIOS_TRIED.flatMap((scenario) =>
