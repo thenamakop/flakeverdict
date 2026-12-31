@@ -65,6 +65,7 @@ quarantine:
     Run pytest from the folder that holds the file: python -m pytest -p quarantine_deselect
     Run nextest with: cargo nextest run -E "$(cat <file>)"
   gate reads .flakeverdict/quarantine.json from the base commit, so an entry counts once merged.
+  Quarantine is per test: each failing test of a group needs its own entry.
 
 doctor:
   --history <file>      Look at this history. Can repeat

@@ -61,6 +61,7 @@ flakeverdict gate packages/a/junit.xml packages/b/junit.xml --base $(git rev-par
 * **Name each report file.** If a named file is missing, `gate` does not apply quarantine. A pattern such as `packages/*/junit.xml` can't show that a package crashed before it wrote its report.
 * **Keep coverage, lint and other limits in their own steps.** `gate` sees one exit code, so it can't see a second reason for a failure.
 * **An entry counts once it is on the base branch.** `gate` takes `.flakeverdict/quarantine.json` from the base commit: the one you give with `--base`, or in GitHub Actions the one that the event names. An entry in your working tree excuses nothing, so a change can't quarantine its own failures. Merge the entry first, in its own pull request.
+* **Quarantine is per test.** A report can show tests that keep failing together as one group. An entry is still for one test: each failing test of a group needs its own. A new group does not fail `--fail-on-new-flaky`, which counts only the verdict "flaky on this commit", and no failure in a mass failure gets that verdict.
 
 ## Leaving quarantined tests out of the run
 
@@ -98,6 +99,7 @@ test_shop.py .                                                           [100%]
 * **Exact names only.** An entry that the runner's syntax can't name exactly is reported and its test still runs. pytest needs the file of each test, which its reports hold with `junit_family=xunit1`.
 * **A removed test binary stops cargo-nextest** ("operator didn't match any binary IDs"). `flakeverdict quarantine remove <id>` fixes it. An entry for a removed test in a binary that is still there does nothing.
 * **Only active entries.** Run the export before each test run, so that an expired entry stops counting.
+* **Only entries.** The export lists quarantined tests and nothing else: a group in a report adds none.
 
 ## Commands, options and exit codes
 
@@ -171,6 +173,7 @@ quarantine:
     Run pytest from the folder that holds the file: python -m pytest -p quarantine_deselect
     Run nextest with: cargo nextest run -E "$(cat <file>)"
   gate reads .flakeverdict/quarantine.json from the base commit, so an entry counts once merged.
+  Quarantine is per test: each failing test of a group needs its own entry.
 
 doctor:
   --history <file>      Look at this history. Can repeat
