@@ -277,11 +277,11 @@ describe('a mass failure that only the second line finds', () => {
   const FACT = '10 tests failed together, far more than usual: a real break or an outage';
 
   /** The default branch: 5 quiet runs, then its latest, in which 10 tests fail with `a`. */
-  function afterMain(attempts: string) {
+  function afterMain(attempts: string, onMain = 10, here = 10) {
     const main = Array.from({ length: 6 }, (_, n) =>
-      recordOnly(record(n, n < 5 ? {} : { t: failing(10, 'a') }, WIDE), 1),
+      recordOnly(record(n, n < 5 ? {} : { t: failing(onMain, 'a') }, WIDE), 1),
     );
-    const run = { commit: 'pr', runId: '500', t: failing(10, attempts) };
+    const run = { commit: 'pr', runId: '500', t: failing(here, attempts) };
     const history = mergeHistories(main as [History, ...History[]]);
     const result = verdicts(history, [record(500, run, WIDE)], OPTIONS);
     return result.verdicts.find((v) => v.id === WIDE[0]);
@@ -294,6 +294,10 @@ describe('a mass failure that only the second line finds', () => {
       facts: [FACT],
     });
     expect(afterMain('b')?.text).toBe('new failure on this PR');
+  });
+
+  test('a mass failure by the share of the suite stays left out, as before', () => {
+    expect(afterMain('a', 12, 1)?.text).toBe('new failure on this PR');
   });
 
   test('every retry fails: the verdict stays, with one more fact', () => {
