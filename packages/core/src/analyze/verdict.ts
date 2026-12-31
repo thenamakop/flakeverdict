@@ -4,7 +4,8 @@ import { type Alias, mergeHistories, recordOnly } from '../history/merge.js';
 import { allIterations, isFailure, type NewRecord, type RunRecord } from '../history/record.js';
 import { compare } from '../ingest/normalize.js';
 import { type StoredFingerprint, sameFailure } from './fingerprint.js';
-import { type MassFailure, massFailures } from './mass.js';
+import { groupsOf, type TestGroup } from './groups.js';
+import { isNearTotal, type MassFailure, massFailures } from './mass.js';
 import { type Observed, observe } from './observe.js';
 import type { Settings } from './settings.js';
 import { statuses, statusOf, type TestStatus } from './status.js';
@@ -98,6 +99,14 @@ export function verdicts(
   );
   const past = new Map(before.tests.map((t) => [t.id, t]));
   const together = new Map<number, MassFailure>(mass.list.map((m) => [m.at, m]));
+  // The groups of the history, worked out only when a failure may be one of theirs.
+  let groups: Map<string, TestGroup> | undefined;
+  const groupOf = (id: string): TestGroup | undefined => {
+    groups ??= new Map(
+      groupsOf(before, settings).groups.flatMap((g) => g.tests.map((test) => [test, g] as const)),
+    );
+    return groups.get(id);
+  };
 
   const result: Judged = { verdicts: [], unjudged: [], massFailures: mass.list, observed };
   // An ambiguous row is in nobody's results, so its failures are counted from the records.
@@ -156,14 +165,35 @@ export function verdicts(
       if (open.length === 0) return 'transient-mass-failure';
       if (flakyHere()) return 'flaky-on-this-commit';
       if (known?.status === 'broken' && lastMatches) return 'already-failing';
-      if (open.some((s) => state(s.at) === 'unsettled')) return 'unsettled-mass-failure';
+      // Only for the first line of R2 (design 4.7).
+      if (open.some((s) => state(s.at) === 'unsettled' && !together.get(s.at)?.surge)) {
+        return 'unsettled-mass-failure';
+      }
       return flakyMatches ? 'flaky-history' : 'new';
     })();
 
     const facts: string[] = [];
     if (verdict === 'transient-mass-failure') {
+      const outOfMany = failed.some((s) => {
+        const m = together.get(s.at);
+        return m !== undefined && !isNearTotal(m, settings);
+      });
+      const group = outOfMany ? groupOf(id) : undefined;
       const most = Math.max(...failed.map((s) => together.get(s.at)?.togetherRuns ?? 1));
-      facts.push(`these tests failed together in ${counted(most, unit)}`);
+      facts.push(
+        group
+          ? `in a group of ${group.tests.length} tests that failed together in ${counted(group.runs, unit)}`
+          : `these tests failed together in ${counted(most, unit)}`,
+      );
+    }
+    // A failure that only the second line of R2 puts in a mass failure, and that has not passed.
+    const surges = open.flatMap((s) => {
+      const m = together.get(s.at);
+      return m?.surge && m.states.has(id) ? [m.states.size] : [];
+    });
+    if (surges.length > 0) {
+      const most = Math.max(...surges);
+      facts.push(`${most} tests failed together, far more than usual: a real break or an outage`);
     }
     if (known && verdict === 'new') {
       if (known.status === 'broken' && !lastMatches) {

@@ -28,7 +28,7 @@ interface Run {
   changes?: Partial<RunRecord>;
 }
 
-function record(n: number, run: Run): NewRecord {
+function record(n: number, run: Run, list: readonly string[] = LIST): NewRecord {
   const rows: Row[] = Object.entries(run.t ?? {}).map(([test, attempts]) => ({
     test: Number(test),
     kind: 'attempts',
@@ -45,7 +45,7 @@ function record(n: number, run: Run): NewRecord {
     commit: { sha: run.commit ?? `c${n}`, from: 'checkout' },
     ...run.changes,
   };
-  return madeRecord(n, changes, rows, LIST);
+  return madeRecord(n, changes, rows, list);
 }
 
 /** The history of the default branch. */
@@ -253,4 +253,73 @@ test('attempts of one run that fail in an outage are not flaky on this commit', 
   const outage = { 0: 'a', 1: 'a', 2: 'a', 3: 'a', 4: 'a', 5: 'a' };
   const found = judged([], current({}, { t: outage }, { t: outage }));
   expect(found.verdict).toBe('new');
+});
+
+describe('a mass failure that only the second line finds', () => {
+  /** A suite of 60, so that 10 failed tests are below 20% of it. */
+  const WIDE = Array.from({ length: 60 }, (_, i) =>
+    keyOf({ suite: 's', classname: 'c', name: `w${String(i).padStart(2, '0')}` }),
+  );
+  const failing = (count: number, attempts: string) =>
+    Object.fromEntries(Array.from({ length: count }, (_, i) => [i, attempts]));
+
+  /** The verdict of the first test when this one job fails, after `quiet` runs. */
+  function retried(quiet: number, tests: number, attempts: string) {
+    const past = Array.from({ length: quiet }, (_, n) => recordOnly(record(n, {}, WIDE), 1));
+    const history = mergeHistories(past as [History, ...History[]]);
+    const run = { commit: 'pr', runId: '500', t: failing(tests, attempts) };
+    const result = verdicts(history, [record(500, run, WIDE)], OPTIONS);
+    const found = result.verdicts.find((v) => v.id === WIDE[0]);
+    if (!found) throw new Error('no verdict');
+    return found;
+  }
+  const FACT = '10 tests failed together, far more than usual: a real break or an outage';
+
+  test('every retry fails: the verdict stays, with one more fact', () => {
+    expect(retried(5, 10, 'aaa')).toMatchObject({ verdict: 'new', facts: [FACT] });
+  });
+
+  test('a retry passes: failed together, so --fail-on-new-flaky passes', () => {
+    expect(retried(5, 10, 'aaP')).toMatchObject({
+      verdict: 'transient-mass-failure',
+      facts: ['these tests failed together in 1 run'],
+    });
+  });
+
+  test('without enough history there is no usual, and no second line', () => {
+    expect(retried(4, 10, 'aaa')).toMatchObject({ verdict: 'new', facts: [] });
+    expect(retried(4, 10, 'aaP').verdict).toBe('flaky-on-this-commit');
+  });
+
+  test('20% of the suite is an unsettled mass failure, as before', () => {
+    expect(retried(5, 12, 'aaa')).toMatchObject({
+      verdict: 'unsettled-mass-failure',
+      facts: [],
+    });
+  });
+});
+
+describe('a failure of a test of a group', () => {
+  const together = (attempts: string, count = 5) =>
+    Object.fromEntries(Array.from({ length: count }, (_, i) => [i, attempts]));
+  const outages: Run[] = Array.from({ length: 3 }, () => ({ t: together('aP') }));
+
+  test('failed together, passed on re-run, and says which group', () => {
+    expect(judged(outages, current({ t: together('aP') }))).toMatchObject({
+      verdict: 'transient-mass-failure',
+      facts: ['in a group of 5 tests that failed together in 3 runs'],
+    });
+  });
+
+  test('a near-total failure is no failure of the group', () => {
+    expect(judged(outages, current({ t: together('aP', 9) })).facts).toEqual([
+      'these tests failed together in 1 run',
+    ]);
+  });
+
+  test('the current run does not count toward the group', () => {
+    expect(judged(outages.slice(1), current({ t: together('aP') })).facts).toEqual([
+      'these tests failed together in 3 runs',
+    ]);
+  });
 });
