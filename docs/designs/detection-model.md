@@ -1582,6 +1582,8 @@ The two rows in which each test fails on its own give the range of 3 and 4 runs 
 
 **The limit is 12,500,000 pair counts,** so that the case of 2,000 tests in 2 groups is clustered in full. Past the limit, only the tests with the highest impact are clustered, and the report says so: "clustered 500 of 2,000 flaky tests".
 
+**The group search** (7.5) has the same limit, counted once for all tests with the same events. With it, analysis and compaction of 10,000 tests over 200 runs stay within 10% of 0.1.1 in time and peak memory ([shared failures](shared-failures.md#r2-far-more-failures-than-usual)).
+
 **Tests that always fail together are cheap to cluster** (section 7.4). In the last row above they are linked as two, and the case with 1,000,000 results takes 1.12 s. When every one of them was linked on its own, it took 9.87 s. The pair counts are still counted per test, so the limit leaves the same tests out.
 
 ### 10.3 Memory while reading reports

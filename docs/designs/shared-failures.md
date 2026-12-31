@@ -114,7 +114,7 @@ The current run is judged against the usual of the history, and does not count i
 
 The values are chosen on the settings seeds only, before the reported run. `clusterSimilarity` and `totalShare`, the 80% of near-total failures, are not varied.
 
-**Chosen on 31 December 2026: the defaults.** On the settings seeds, all scenarios and all three shapes, they meet criteria 1, 3, 4 and 8, and on seeds 1 to 5 of the existing benchmark criterion 2. So no tried value replaces one. The tables are in `bench/tables/groups/settings-rules/`, with each tried value on its own in `tried.md`. No reported seed has run.
+**Chosen on 31 December 2026: the defaults.** On the settings seeds, all scenarios and all three shapes, they meet criteria 1, 3, 4 and 8, and on seeds 1 to 5 of the existing benchmark criterion 2. So no tried value replaces one. The tables are in `bench/tables/groups/settings-rules/`, with each tried value on its own in `tried.md`. No reported seed has run. Criterion 7 is met: in seven made histories of 10,000 tests and 200 runs, analysis and compaction took at most 4.8% more time and 4.1% more peak memory than 0.1.1, by the medians of 5 runs each.
 
 **Limits of R2.** They are accepted and will be documented:
 
