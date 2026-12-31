@@ -1,10 +1,14 @@
+import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
+import { compactHistory } from '../history/compact.js';
 import type { History } from '../history/format.js';
 import { mergeHistories, recordOnly } from '../history/merge.js';
 import type { Row, RunRecord, StoredAttempt } from '../history/record.js';
 import { madeRecord } from '../history/testing.js';
 import { keyOf } from '../ingest/normalize.js';
-import { DEFAULT_SETTINGS, readSettings, SettingsError } from './settings.js';
+import { massFailures } from './mass.js';
+import { observe } from './observe.js';
+import { DEFAULT_SETTINGS, readSettings, type Settings, SettingsError } from './settings.js';
 import { statuses } from './status.js';
 
 const names = (count: number) =>
@@ -249,79 +253,289 @@ describe('each failed test is settled on its own', () => {
   });
 });
 
-describe('recurring groups', () => {
+describe('how many runs much the same tests failed in', () => {
   /** A run that fails the group, and its re-run that passes. */
   const together = (groups: number[][]): Run[] =>
     groups.flatMap((tests, i) => [{ failing: all(tests) }, { rerunOf: 2 * i }]);
-  const times = (count: number, tests = range(0, 10)) =>
-    together(Array.from({ length: count }, () => tests));
 
-  test('the same group in 3 workflow runs is evidence', () => {
-    expect(of(analyzed(times(2)), 0)).toMatchObject({ status: 'insufficient data' });
-    const result = analyzed(times(3));
-    expect(of(result, 0)).toMatchObject({
-      status: 'flaky',
-      sample: '0 passed, 3 failed',
-      states: ['recurring', 'recurring', 'recurring'],
-    });
-    expect(result.massFailures[0]?.togetherRuns).toBe(3);
-  });
-
-  test('groups with a similarity of 0.6 are the same, and a test needs 3 of them', () => {
+  test('groups with a similarity of 0.6 are the same', () => {
     const result = analyzed(together([range(0, 10), range(0, 8), range(2, 10)]));
-    expect(of(result, 2).states).toEqual(['recurring', 'recurring', 'recurring']);
-    expect(of(result, 0).states).toEqual(['transient', 'transient']);
+    expect(result.massFailures.map((m) => m.togetherRuns)).toEqual([3, 3, 3]);
   });
 
   test('re-runs of one workflow run count once', () => {
     const fails = (attempt: number): Run => ({ failing: outage, rerunOf: 0, attempt });
-    const result = analyzed([
-      { failing: outage },
-      fails(2),
-      fails(3),
-      fails(4),
-      { rerunOf: 0, attempt: 5 },
-    ]);
-    expect(of(result, 0).evidence).toBe(false);
+    const result = analyzed([{ failing: outage }, fails(2), fails(3), { rerunOf: 0, attempt: 4 }]);
     expect(result.massFailures[0]?.togetherRuns).toBe(1);
-  });
-
-  test('near-total failures never count', () => {
-    const result = analyzed(times(3, range(0, 32)));
-    expect(of(result, 0)).toMatchObject({ evidence: false, states: Array(3).fill('transient') });
-    expect(result.massFailures[0]?.togetherRuns).toBe(3);
-  });
-
-  test('the number of runs and the near-total share are settings', () => {
-    const two = readSettings({ recurringRuns: 2 });
-    expect(of(analyzed(times(2), 40, two), 0).states).toEqual(['recurring', 'recurring']);
-    const higher = readSettings({ totalShare: 0.9 });
-    expect(of(analyzed(times(3, range(0, 32)), 40, higher), 0).evidence).toBe(true);
-  });
-
-  test('a near-total failure does not complete a group of three', () => {
-    const result = analyzed(together([range(0, 30), range(0, 30), range(0, 32)]));
-    expect(of(result, 0).states).toEqual(['transient', 'transient', 'transient']);
-  });
-
-  test('an unsettled failure of the group stays unsettled', () => {
-    const result = analyzed([...times(3), { failing: outage }]);
-    expect(of(result, 0).states).toEqual(['recurring', 'recurring', 'recurring', 'unsettled']);
   });
 });
 
-test('an outage of another group stays transient, though the test is also in a recurring one', () => {
-  const group = all(range(0, 8), 'FP');
-  const other = all([0, ...range(20, 30)], 'FP');
-  const result = analyzed([
-    { failing: group },
-    { failing: group },
-    { failing: group },
-    {
-      failing: other,
-    },
-  ]);
-  expect(of(result, 0).states).toEqual(['recurring', 'recurring', 'recurring', 'transient']);
+/** A suite of 100, with `failing` of them failing in one run after 5 quiet ones. */
+const after = (quiet: Run[], failing: number, settings = DEFAULT_SETTINGS, judged: Run = {}) =>
+  analyzed([...quiet, { ...judged, failing: all(range(0, failing)) }], 100, settings);
+const found = (result: ReturnType<typeof analyzed>) =>
+  result.massFailures.map((m) => ({ failed: m.states.size, surge: m.surge }));
+
+describe('R2: far more failures than usual', () => {
+  test('at least 10 tests, when nothing usually fails', () => {
+    expect(found(after(passes(5), 9))).toEqual([]);
+    expect(found(after(passes(5), 10))).toEqual([{ failed: 10, surge: true }]);
+  });
+
+  test('at least 3 times the usual', () => {
+    const noisy = Array.from({ length: 5 }, () => ({ failing: all(range(90, 94)) }));
+    expect(found(after(noisy, 11))).toEqual([]);
+    expect(found(after(noisy, 12))).toEqual([{ failed: 12, surge: true }]);
+  });
+
+  test('the usual of an even number of records is the average of the two middle ones', () => {
+    const quiet = [4, 4, 4, 8, 8, 8].map((n) => ({ failing: all(range(100 - n, 100)) }));
+    expect(found(after(quiet, 17))).toEqual([]);
+    expect(found(after(quiet, 18))).toEqual([{ failed: 18, surge: true }]);
+  });
+
+  test('the first line needs no other run, and is not a surge', () => {
+    expect(found(after([], 20))).toEqual([{ failed: 20, surge: false }]);
+    expect(found(after(passes(5), 20))).toEqual([{ failed: 20, surge: false }]);
+  });
+
+  test('only with 5 known workflow runs, older or newer', () => {
+    expect(found(after(passes(4), 10))).toEqual([]);
+    const first = analyzed([{ failing: all(range(0, 10)) }, ...passes(5)], 100);
+    expect(found(first)).toEqual([{ failed: 10, surge: true }]);
+  });
+
+  test('its limits are settings, and whole numbers', () => {
+    expect(found(after(passes(5), 5, readSettings({ surgeMinFailures: 5 })))).toHaveLength(1);
+    const noisy = Array.from({ length: 5 }, () => ({ failing: all(range(90, 94)) }));
+    expect(found(after(noisy, 10, readSettings({ surgeFactor: 2 })))).toHaveLength(1);
+    expect(found(after(passes(5), 10, readSettings({ surgeKnownRuns: 6 })))).toEqual([]);
+    for (const key of ['surgeMinFailures', 'surgeFactor', 'surgeKnownRuns'] as const) {
+      expect(() => readSettings({ [key]: 1.5 })).toThrow(SettingsError);
+    }
+  });
+
+  // Each reference record below is the fifth one, so without it only 4 are known.
+  const fifth = (one: Run) => found(after([...passes(4), one], 10));
+
+  test('a reference record has results', () => {
+    expect(fifth({ changes: { tests: { kind: 'none', reason: 'no-report' } } })).toEqual([]);
+    expect(fifth({})).toHaveLength(1);
+  });
+
+  test('a reference record is from run attempt 1', () => {
+    expect(fifth({ attempt: 2 })).toEqual([]);
+  });
+
+  test('a reference record has the same system, architecture and source', () => {
+    expect(fifth({ changes: { platform: { os: 'Windows', arch: 'X64' } } })).toEqual([]);
+    expect(fifth({ changes: { platform: { os: 'Linux', arch: 'ARM64' } } })).toEqual([]);
+    const key = { ...madeRecord(4).record.key, runId: madeRecord(4).record.recordId };
+    expect(fifth({ changes: { source: 'local', key } })).toEqual([]);
+  });
+
+  test('a reference record has the same shard, or neither has one', () => {
+    expect(fifth({ shard: '1' })).toEqual([]);
+  });
+
+  test('a reference record is from another workflow run', () => {
+    const judged = (one: Run) => found(analyzed([...passes(5), one], 100));
+    const failing = all(range(0, 10));
+    expect(judged({ failing, rerunOf: 4 })).toEqual([]);
+    expect(judged({ failing })).toHaveLength(1);
+  });
+
+  /** A record of `analyze` on a local report set: its run id is its record id. */
+  const local = (n: number): Run => {
+    const { key, recordId } = madeRecord(n).record;
+    return { changes: { source: 'local', key: { ...key, runId: recordId } } };
+  };
+
+  test('a reference record is not an iteration of rerun', () => {
+    const judged = (fifthRecord: Run) =>
+      found(after([local(0), local(1), local(2), local(3), fifthRecord], 10, undefined, local(5)));
+    expect(judged({ changes: { source: 'local' } })).toEqual([]);
+    expect(judged(local(4))).toHaveLength(1);
+  });
+
+  test('a reference record is not one of the current run', () => {
+    const observed = observe(history([...passes(5), { failing: all(range(0, 10)) }], 100));
+    expect(massFailures(observed, DEFAULT_SETTINGS).list).toHaveLength(1);
+    expect(massFailures(observed, DEFAULT_SETTINGS, new Set(['0'])).list).toEqual([]);
+  });
+
+  test('a rerun call is never a mass failure, by either line', () => {
+    const quiet = [local(0), local(1), local(2), local(3), local(4)];
+    expect(found(after(quiet, 10, undefined, { changes: { source: 'local' } }))).toEqual([]);
+  });
+});
+
+describe('R3: a mass failure is no evidence', () => {
+  /** Both runs of one commit fail the group, so both failures are confirmed. */
+  const twice = (commit: string): Run[] => [
+    { failing: outage, commit },
+    { failing: outage, commit },
+  ];
+
+  test('a confirmed failure pairs with no earlier pass on its commit', () => {
+    const result = analyzed([{ commit: 'c' }, ...twice('c')]);
+    expect(of(result, 0)).toEqual({
+      status: 'insufficient data',
+      evidence: false,
+      sample: '1 passed, 2 failed',
+      states: ['confirmed', 'confirmed'],
+    });
+  });
+
+  test('a group that keeps failing together is no evidence', () => {
+    const runs = range(0, 3).flatMap((i): Run[] => [{ failing: outage }, { rerunOf: 2 * i }]);
+    expect(of(analyzed(runs), 0)).toEqual({
+      status: 'insufficient data',
+      evidence: false,
+      sample: '0 passed, 0 failed',
+      states: ['transient', 'transient', 'transient'],
+    });
+  });
+
+  test('an outage below 20% of the suite, found only by the second line, accuses nothing', () => {
+    const runs: Run[] = [...passes(5), { failing: all(range(0, 10), 'FP') }];
+    expect(of(analyzed(runs, 100), 0, 100)).toMatchObject({
+      evidence: false,
+      sample: '5 passed, 0 failed',
+      states: ['transient'],
+    });
+  });
+
+  const streaks = (runs: Run[]) => {
+    const [first] = analyzed(runs).tests;
+    return { status: first?.status, streaks: first?.streaks };
+  };
+
+  test('confirmed failures in mass failures start no streak', () => {
+    const runs = ['a', 'b', 'c'].flatMap((commit) => [...twice(commit), ...passes(1)]);
+    expect(streaks(runs)).toEqual({ status: 'insufficient data', streaks: 0 });
+  });
+
+  test('a streak counts when one of its failures lies outside every mass failure', () => {
+    const own = (commit: string): Run => ({ failing: { 0: 'F' }, commit });
+    const after = ['a', 'b', 'c'].flatMap((c) => [...twice(c), own(c), ...passes(1)]);
+    expect(streaks(after)).toEqual({ status: 'suspect', streaks: 3 });
+    const before = ['a', 'b', 'c'].flatMap((c) => [own(c), ...twice(c), ...passes(1)]);
+    expect(streaks(before)).toEqual({ status: 'suspect', streaks: 3 });
+  });
+
+  test('a confirmed failure ends a row of passes', () => {
+    const result = analyzed([...passes(150), ...twice('c')]);
+    expect(of(result, 0).status).toBe('insufficient data');
+    expect(of(analyzed(passes(150)), 0).status).toBe('stable');
+  });
+
+  test('a mass failure does not restart the pass count of older evidence', () => {
+    const flaky: Run = { failing: { 0: 'FP' } };
+    const runs = [flaky, ...passes(100), ...twice('c'), ...passes(49)];
+    expect(of(analyzed(runs), 0)).toMatchObject({ status: 'insufficient data', evidence: false });
+    const still = [flaky, ...passes(100), ...twice('c'), ...passes(48)];
+    expect(of(analyzed(still), 0)).toMatchObject({ status: 'flaky' });
+  });
+});
+
+describe('properties of the rules', () => {
+  const SUITE = 60;
+  /** Windows of a few runs, where 5 passes end evidence. */
+  const small: Settings = { ...DEFAULT_SETTINGS, failureRate: 0.5, historyMinRuns: 1 };
+
+  /** A quiet run, in which up to two tests fail on their own. */
+  const quiet = fc.record({
+    failing: fc
+      .uniqueArray(fc.integer({ min: 0, max: SUITE - 1 }), { maxLength: 2 })
+      .chain((tests) =>
+        fc.constantFrom('F', 'FP').map((attempts) => all(tests, attempts) as Failing),
+      ),
+    commit: fc.constantFrom('a', 'b', 'c', 'd'),
+  });
+  const outageOf = (least: number) =>
+    fc.record({
+      failing: fc
+        .record({
+          size: fc.integer({ min: least, max: SUITE - 1 }),
+          attempts: fc.constantFrom('F', 'FP'),
+        })
+        .map(({ size, attempts }) => all(range(0, size), attempts)),
+      commit: fc.constantFrom('a', 'b', 'c', 'd'),
+    });
+  /** Outages in the minority, so that the usual stays low, in any order. */
+  const histories = (least: number, some: fc.Arbitrary<Run>) =>
+    fc
+      .tuple(
+        fc.array(some, { minLength: 12, maxLength: 20 }),
+        fc.array(outageOf(least), { minLength: 1, maxLength: 5 }),
+      )
+      .chain(([background, outages]) => {
+        const runs = [...background, ...outages];
+        return fc.shuffledSubarray(runs, { minLength: runs.length, maxLength: runs.length });
+      });
+
+  const seen = (result: ReturnType<typeof statuses>) =>
+    JSON.stringify([
+      result.tests,
+      result.massFailures.map((m) => [m.at, m.surge, m.togetherRuns, [...m.states]]),
+    ]);
+
+  test('the order in which records arrive changes nothing', async () => {
+    await fc.assert(
+      fc.property(histories(10, quiet), fc.nat(), (runs, turn) => {
+        const whole = history(runs, SUITE);
+        const single = whole.records.map((r) =>
+          recordOnly({ record: r, list: names(SUITE) }, whole.generation),
+        );
+        const at = turn % single.length;
+        const turned = [...single.slice(at), ...single.slice(0, at)].reverse();
+        const merged = mergeHistories(turned as [History, ...History[]]);
+        expect(seen(statuses(merged, { settings: small }))).toBe(
+          seen(statuses(whole, { settings: small })),
+        );
+      }),
+    );
+  });
+
+  test('outages alone accuse nothing, and reach no old counts', async () => {
+    const passing = fc.constant<Run>({});
+    await fc.assert(
+      fc.property(histories(10, passing), (runs) => {
+        const whole = history(runs, SUITE);
+        for (const one of statuses(whole, { settings: small }).tests) {
+          expect(one.evidence).toBeNull();
+          expect(one.status).not.toBe('suspect');
+        }
+        const { history: compacted } = compactHistory(whole, {
+          settings: { ...small, windowRuns: 6 },
+        });
+        for (const [, counts] of compacted.old) expect(counts.evidence).toBeNull();
+      }),
+    );
+  });
+
+  // With outages of 20% or more and no more than 2 other failures in a record, no window changes
+  // what is a mass failure. Each record has its own commit, because design 8.5 promises nothing
+  // for a pair that the cutoff splits.
+  test('compaction keeps the evidence that the whole history gives', async () => {
+    const flaky = (h: History) =>
+      statuses(h, { settings: small })
+        .tests.filter((t) => t.evidence !== null)
+        .map((t) => t.id);
+    await fc.assert(
+      fc.property(histories(12, quiet), (drawn) => {
+        const whole = history(
+          drawn.map((run) => ({ failing: run.failing ?? {} })),
+          SUITE,
+        );
+        const { history: compacted } = compactHistory(whole, {
+          settings: { ...small, windowRuns: 6 },
+        });
+        expect(flaky(compacted)).toEqual(flaky(whole));
+      }),
+    );
+  });
 });
 
 test('a mass failure that was cleared does not confirm the next one on the same commit', () => {

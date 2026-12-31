@@ -165,7 +165,9 @@ describe('which runs cost nothing', () => {
 
   test('transient and unsettled mass failures cost nothing, recurring ones do', () => {
     const mass = (state: 'transient' | 'unsettled' | 'recurring') => ({
-      massFailures: [{ at: 0, ran: 7, states: new Map([[ID('A'), state]]), togetherRuns: 1 }],
+      massFailures: [
+        { at: 0, ran: 7, states: new Map([[ID('A'), state]]), togetherRuns: 1, surge: false },
+      ],
     });
     expect(one({ rows: [red('A')] }, mass('transient'))).toBe(0);
     expect(one({ rows: [red('A')] }, mass('unsettled'))).toBe(0);
@@ -294,7 +296,7 @@ describe('the shards of one run are one run (design 2.1 and 6.2)', () => {
     const one = shards([red('R')]);
     const [, other] = one.history.records;
     const states = new Map([[ID('R'), 'unsettled' as const]]);
-    const massFailures = [{ at: 1, ran: 1, states, togetherRuns: 1 }];
+    const massFailures = [{ at: 1, ran: 1, states, togetherRuns: 1, surge: false }];
     expect(other?.key.shard).toBe('2');
     const result = impact([{ ...one, statuses: { ...one.statuses, massFailures } }]);
     expect(result.get(ID('A'))).toMatchObject({ lostRuns: 0, minutesPerWeek: 0 });

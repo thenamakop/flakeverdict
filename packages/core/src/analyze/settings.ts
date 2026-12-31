@@ -15,6 +15,13 @@ export interface Settings {
   /** A mass failure has at least this many failed tests, and this share of those that ran (4.3). */
   massMinFailures: number;
   massShare: number;
+  /**
+   * Or at least this many failed tests, this many times the usual of the history, where the usual
+   * is known from this many workflow runs (design 4.3).
+   */
+  surgeMinFailures: number;
+  surgeFactor: number;
+  surgeKnownRuns: number;
   /** A group that fails together in this many workflow runs is recurring (design 7.5). */
   recurringRuns: number;
   /** A mass failure of this share or more never counts towards a recurring group. */
@@ -46,6 +53,9 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   suspectStreaks: 3,
   massMinFailures: 5,
   massShare: 0.2,
+  surgeMinFailures: 10,
+  surgeFactor: 3,
+  surgeKnownRuns: 5,
   recurringRuns: 3,
   totalShare: 0.8,
   environmentCommits: 3,
@@ -75,6 +85,9 @@ const COUNTS: (keyof Settings)[] = [
   'brokenAfter',
   'suspectStreaks',
   'massMinFailures',
+  'surgeMinFailures',
+  'surgeFactor',
+  'surgeKnownRuns',
   'recurringRuns',
   'environmentCommits',
   'clusterRuns',

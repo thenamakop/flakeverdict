@@ -164,6 +164,7 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
     aliases,
     ambiguous: judged?.observed.ambiguous,
     collisions: judged?.observed.collisions,
+    current: new Set(current.map(({ record }) => record.key.runId)),
   });
   const others = [...(options.others ?? [])].sort((a, b) =>
     compare(a.jobKey.environment, b.jobKey.environment),

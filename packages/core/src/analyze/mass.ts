@@ -1,4 +1,4 @@
-// Many tests failing together in one record (design 4.3), and groups that keep doing so (7.5).
+// Many tests failing together in one record, or far more than usual (design 4.3 and 7.5).
 import { isFailure, isIteration, type RunRecord } from '../history/record.js';
 import { compare } from '../ingest/normalize.js';
 import type { Observed, Seen } from './observe.js';
@@ -16,12 +16,16 @@ export interface MassFailure {
   states: Map<string, MassState>;
   /** Workflow runs in which the same group failed together, this one included. */
   togetherRuns: number;
+  /** Only the second line makes it a mass failure: far more failures than usual. */
+  surge: boolean;
 }
 
 export interface MassFailures {
   /** In record order. */
   list: MassFailure[];
-  /** Whether this failure counts as neither evidence nor a result (design 4.1). */
+  /** What became of this test's failure in the record, if the record is a mass failure. */
+  stateAt: (at: number, id: string) => MassState | undefined;
+  /** Whether this failure counts as no result (design 4.1). No failure with a state is evidence. */
   leftOut: (at: number, id: string) => boolean;
 }
 
@@ -37,6 +41,48 @@ const platformKey = ({ platform, localChanges }: RunRecord): string =>
 
 export const isNearTotal = (mass: MassFailure, settings: Settings): boolean =>
   mass.states.size / mass.ran >= settings.totalShare;
+
+/** One record that can say how many tests usually fail. */
+interface Known {
+  runId: string;
+  failed: number;
+}
+
+/** Records are compared only within one system, architecture, source and shard. */
+const likeKey = ({ platform, source, key }: RunRecord): string =>
+  JSON.stringify([platform.os, platform.arch, source, key.shard]);
+
+/**
+ * The reference records of design 4.3, by what they can be compared with, fewest failures first.
+ * The records of the current run are not among them.
+ */
+function references(
+  records: readonly RunRecord[],
+  ran: readonly number[],
+  failed: readonly (readonly string[])[],
+  current: ReadonlySet<string>,
+): Map<string, Known[]> {
+  const pools = new Map<string, Known[]>();
+  records.forEach((record, at) => {
+    const { runId, runAttempt } = record.key;
+    if (!ran[at] || runAttempt !== 1 || isIteration(record) || current.has(runId)) return;
+    const key = likeKey(record);
+    const pool = pools.get(key) ?? [];
+    pools.set(key, pool);
+    pool.push({ runId, failed: (failed[at] as readonly string[]).length });
+  });
+  for (const pool of pools.values()) pool.sort((a, b) => a.failed - b.failed);
+  return pools;
+}
+
+/** The median of the failures in the records of other runs, or null if too few runs are known. */
+function usualOf(pool: readonly Known[], runId: string, settings: Settings): number | null {
+  const others = pool.filter((one) => one.runId !== runId);
+  if (new Set(others.map((one) => one.runId)).size < settings.surgeKnownRuns) return null;
+  const at = (i: number) => (others[i] as Known).failed;
+  const half = others.length >> 1;
+  return others.length % 2 ? at(half) : (at(half - 1) + at(half)) / 2;
+}
 
 /** Settles each mass failure of one test by all its results. */
 function settle(
@@ -91,8 +137,13 @@ function settle(
   return states;
 }
 
-export function massFailures(observed: Observed, settings: Settings): MassFailures {
-  const none: MassFailures = { list: [], leftOut: () => false };
+/** `current`: the runs whose verdicts are being worked out. They don't count in the usual. */
+export function massFailures(
+  observed: Observed,
+  settings: Settings,
+  current: ReadonlySet<string> = new Set(),
+): MassFailures {
+  const none: MassFailures = { list: [], stateAt: () => undefined, leftOut: () => false };
   // Colliding records add to nothing (design 2.6).
   if (observed.collisions.length > 0) return none;
 
@@ -105,19 +156,23 @@ export function massFailures(observed: Observed, settings: Settings): MassFailur
       if (firstFailed(one)) (failed[one.at] as string[]).push(id);
     }
   }
+  const pools = references(observed.records, ran, failed, current);
+  const farMore = (record: RunRecord, count: number): boolean => {
+    if (count < settings.surgeMinFailures) return false;
+    const usual = usualOf(pools.get(likeKey(record)) ?? [], record.key.runId, settings);
+    return usual !== null && count >= settings.surgeFactor * usual;
+  };
   const list = observed.records.flatMap((record, at): MassFailure[] => {
     const ids = failed[at] as string[];
     const total = ran[at] as number;
     // Inside one `rerun` call the runs are planned repeats on one machine.
     // A record of `analyze` is its own run, and its run id is its record id (design 2.4).
     const planned = isIteration(record);
-    const mass =
-      !planned &&
-      ids.length >= settings.massMinFailures &&
-      ids.length / total >= settings.massShare;
-    if (!mass) return [];
+    if (planned) return [];
+    const many = ids.length >= settings.massMinFailures && ids.length / total >= settings.massShare;
+    if (!many && !farMore(record, ids.length)) return [];
     const states = new Map(ids.sort(compare).map((id): [string, MassState] => [id, 'unsettled']));
-    return [{ at, ran: total, states, togetherRuns: 1 }];
+    return [{ at, ran: total, states, togetherRuns: 1, surge: !many }];
   });
   if (list.length === 0) return none;
 
@@ -162,42 +217,11 @@ export function massFailures(observed: Observed, settings: Settings): MassFailur
     mass.togetherRuns = runs.size;
   });
 
-  // Near-total failures, such as a lost runner, never form a recurring group.
-  const nearTotal = list.map((mass) => isNearTotal(mass, settings));
-  /** Whether these mass failures hold enough that are all the same group, each of another run. */
-  const recurs = (from: readonly number[], chosen: number[] = []): boolean =>
-    chosen.length >= settings.recurringRuns ||
-    from.some(
-      (m, i) =>
-        !nearTotal[m] &&
-        chosen.every((c) => runOf(c) !== runOf(m) && similar(c, m)) &&
-        recurs(from.slice(i + 1), [...chosen, m]),
-    );
-  // Many tests of one outage share their mass failures, so the answer is kept for each set.
-  const inGroup = new Map<string, number[]>();
-  for (const [id, masses] of massesOf) {
-    if (masses.every((m) => (list[m] as MassFailure).states.get(id) !== 'transient')) continue;
-    const key = masses.join();
-    // Another outage of the same test is not part of a group that keeps failing.
-    const recurring =
-      inGroup.get(key) ??
-      // With fewer different runs than a group needs, there is nothing to search.
-      (new Set(masses.map(runOf)).size < settings.recurringRuns
-        ? []
-        : masses.filter((m) => !nearTotal[m] && recurs(masses, [m])));
-    inGroup.set(key, recurring);
-    for (const m of recurring) {
-      const mass = list[m] as MassFailure;
-      if (mass.states.get(id) === 'transient') mass.states.set(id, 'recurring');
-    }
-  }
-
   const byPosition = new Map(list.map((m) => [m.at, m.states]));
+  const stateAt = (at: number, id: string) => byPosition.get(at)?.get(id);
   return {
     list,
-    leftOut: (at, id) => {
-      const state = byPosition.get(at)?.get(id);
-      return state === 'transient' || state === 'unsettled';
-    },
+    stateAt,
+    leftOut: (at, id) => (stateAt(at, id) ?? 'confirmed') !== 'confirmed',
   };
 }

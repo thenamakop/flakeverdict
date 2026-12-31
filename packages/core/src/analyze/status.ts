@@ -6,7 +6,7 @@ import { compare } from '../ingest/normalize.js';
 import { compareRecords } from './compare.js';
 import { runsNeeded } from './confidence.js';
 import type { StoredFingerprint } from './fingerprint.js';
-import { type MassFailure, type MassFailures, massFailures } from './mass.js';
+import { type MassFailure, type MassFailures, type MassState, massFailures } from './mass.js';
 import { type Observed, observe, type Seen } from './observe.js';
 import type { Settings } from './settings.js';
 
@@ -37,7 +37,7 @@ export interface TestStatus {
   /** The sample: first attempts of first run attempts (design 4.1). */
   passes: number;
   failures: number;
-  /** Separate series of failures in the sample. */
+  /** Separate series of failures in the sample, with a failure outside every mass failure. */
   streaks: number;
   /** The most failures in a row. A rate is not shown from 3 (design 5.3). */
   longestStreak: number;
@@ -110,7 +110,7 @@ export function statusOf(
   observed: Observed,
   settings: Settings,
   old: readonly OldEvidence[],
-  leftOut: (at: number) => boolean,
+  stateAt: (at: number) => MassState | undefined,
 ): TestStatus {
   const enough = runsNeeded(settings.failureRate, settings.confidence);
   const counted = observed.collisions.length === 0;
@@ -149,6 +149,8 @@ export function statusOf(
   let comparable = false;
   let passesInARow = 0;
   let failuresInARow = 0;
+  // Whether the row of failures that is going on has been counted as a streak.
+  let inStreak = false;
   const failedAt: number[] = [];
   let lastFailure: StoredFingerprint | null = null;
   const groups = new Map<string, { passes: number[]; fails: Seen[] }>();
@@ -157,21 +159,26 @@ export function statusOf(
 
   for (const one of counted ? seen : []) {
     const record = observed.records[one.at] as RunRecord;
-    // An outage, or a failure that no later result has decided, adds nothing. Its passes stay.
-    const out = leftOut(one.at);
-    const result = out ? null : sampleOf(record, one.attempts);
+    // Design 4.3: a failure in a mass failure is no evidence, and unless it is confirmed it is
+    // no result either. Passes stay.
+    const state = stateAt(one.at);
+    const result = state && state !== 'confirmed' ? null : sampleOf(record, one.attempts);
     const after = carried === null || Date.parse(record.startedAt) > carried;
     if (result === 'passed') {
       passes++;
       passesInARow++;
       failuresInARow = 0;
+      inStreak = false;
       if (evidence && after && ++evidence.passesSince >= enough) {
         evidence = null;
         carried = null;
       }
     } else if (result === 'failed') {
       failures++;
-      if (failuresInARow === 0) streaks++;
+      if (!state && !inStreak) {
+        streaks++;
+        inStreak = true;
+      }
       failuresInARow++;
       longestStreak = Math.max(longestStreak, failuresInARow);
       passesInARow = 0;
@@ -180,7 +187,7 @@ export function statusOf(
     }
 
     if (!everFailed) continue;
-    const mine = out ? [] : failuresOf(one);
+    const mine = state ? [] : failuresOf(one);
     const hasPass = one.attempts.some(passed);
     if (mine.length > 0 && evidence && after) evidence.passesSince = 0;
 
@@ -265,12 +272,14 @@ export function statuses(
     ambiguous?: ReadonlySet<string> | undefined;
     /** Warnings about records that collide with each other there (design 2.6). */
     collisions?: readonly string[] | undefined;
+    /** The runs whose verdicts are being worked out (design 4.3). */
+    current?: ReadonlySet<string> | undefined;
   },
 ): Statuses {
   const observed = observe(history, options.aliases);
   for (const id of options.ambiguous ?? []) observed.ambiguous.add(id);
   observed.collisions = [...new Set([...observed.collisions, ...(options.collisions ?? [])])];
-  const mass = massFailures(observed, options.settings);
+  const mass = massFailures(observed, options.settings, options.current);
   // Old counts keep the ids they were written with (design 1.7).
   const old = new Map<string, OldEvidence[]>();
   for (const [stored, { evidence }] of history.old) {
@@ -283,7 +292,7 @@ export function statuses(
     .sort(([a], [b]) => compare(a, b))
     .map(([id, seen]) =>
       statusOf(id, seen, observed, options.settings, old.get(id) ?? [], (at) =>
-        mass.leftOut(at, id),
+        mass.stateAt(at, id),
       ),
     );
   return {

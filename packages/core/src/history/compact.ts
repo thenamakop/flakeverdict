@@ -118,8 +118,8 @@ export function compactHistory(
       }
       const seen = observed.tests.get(id) ?? [];
       const known = evidenceOf.get(id) ?? [];
-      const leftOut = (at: number) => mass.leftOut(at, id);
-      const of = (part: typeof seen) => statusOf(id, part, observed, settings, known, leftOut);
+      const stateAt = (at: number) => mass.stateAt(at, id);
+      const of = (part: typeof seen) => statusOf(id, part, observed, settings, known, stateAt);
       const part = seen.filter((s) => s.at < start);
       const counted = of(part);
       // A pair with one result on each side would be lost, so it is stored as it is now.

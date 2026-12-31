@@ -90,7 +90,7 @@ export function verdicts(
     ...current.map((r) => recordOnly(r, history.generation)),
   ]);
   const observed = observe(all, aliases);
-  const mass = massFailures(observed, settings);
+  const mass = massFailures(observed, settings, runIds);
   // The run being judged is not part of what it is judged against.
   const before = statuses(
     { ...history, records: history.records.filter((r) => !own(r)) },
@@ -150,7 +150,7 @@ export function verdicts(
         : 'the fingerprints were made by different rules';
     };
     const flakyHere = () =>
-      statusOf(id, mine, observed, settings, [], (at) => mass.leftOut(at, id)).evidence !== null;
+      statusOf(id, mine, observed, settings, [], (at) => mass.stateAt(at, id)).evidence !== null;
 
     const verdict = ((): VerdictCode => {
       if (open.length === 0) return 'transient-mass-failure';

@@ -135,6 +135,20 @@ describe('settle first, then compact', () => {
     expect(counts(h)).toMatchObject({ passed: 0, failed: 0, evidence: null });
   });
 
+  test('confirmed mass failures leave no evidence in the old counts', () => {
+    const run = (attempt: number, failing: number[]): Run => ({
+      failing,
+      runId: 'x',
+      commit: 'x',
+      attempt,
+    });
+    const outage = [0, 1, 2, 3, 4];
+    const { history: h } = compact(
+      history([run(1, []), run(2, outage), run(3, outage), ...passes(3)]),
+    );
+    expect(counts(h)).toMatchObject({ passed: 1, failed: 0, evidence: null });
+  });
+
   test('evidence expires after the right number of passes across both parts', () => {
     // 5 passes are needed. The failure is old, and the passes are partly old.
     for (const [after, expires] of [

@@ -96,6 +96,9 @@
         "suspectStreaks",
         "massMinFailures",
         "massShare",
+        "surgeMinFailures",
+        "surgeFactor",
+        "surgeKnownRuns",
         "recurringRuns",
         "totalShare",
         "environmentCommits",
@@ -132,6 +135,18 @@
           "minimum": 0
         },
         "massShare": {
+          "type": "number",
+          "minimum": 0
+        },
+        "surgeMinFailures": {
+          "type": "number",
+          "minimum": 0
+        },
+        "surgeFactor": {
+          "type": "number",
+          "minimum": 0
+        },
+        "surgeKnownRuns": {
           "type": "number",
           "minimum": 0
         },

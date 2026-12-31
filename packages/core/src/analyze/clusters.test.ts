@@ -72,16 +72,19 @@ describe('where a failure streak starts, from a history', () => {
     attempt?: number;
     commit?: string;
     list?: string[];
+    /** The failures pass on a retry. */
+    retried?: boolean;
   }
 
   function history(runs: Run[]): History {
     const records = runs.map((run, n) => {
       const { failing, runId, shard, attempt = 1, commit = `c${n}`, list = LIST } = run;
+      const passed: StoredAttempt = { outcome: 'passed', fingerprint: null, durationMs: 1 };
       const rows: Row[] = failing.map((test) => ({
         test,
         kind: 'attempts',
-        attempts: [stored],
-        reported: 'failed',
+        attempts: run.retried ? [stored, passed] : [stored],
+        reported: run.retried ? 'passed' : 'failed',
       }));
       const made = madeRecord(n).record.key;
       const key = {
@@ -128,12 +131,19 @@ describe('where a failure streak starts, from a history', () => {
 
   test('near-total failures are left out', () => {
     const all = Array.from({ length: 8 }, (_, i) => i);
-    // Three times almost everything fails twice on one commit, which confirms the failures.
-    const runs = [1, 2, 3].flatMap((i): Run[] => [
+    // Small runs make the tests flaky. Then, three times, almost everything fails twice on one
+    // commit, which confirms the failures.
+    const flaky: Run[] = [
+      { failing: all.slice(0, 4), retried: true },
+      { failing: all.slice(4), retried: true },
+      { failing: [] },
+    ];
+    const near = [1, 2, 3].flatMap((i): Run[] => [
       { failing: all, runId: `r${i}`, commit: `s${i}` },
       { failing: all, runId: `r${i}`, commit: `s${i}`, attempt: 2 },
       { failing: [] },
     ]);
+    const runs = [...flaky, ...near];
     expect(found(runs)).toEqual([]);
     expect(found(runs, readSettings({ totalShare: 0.9 }))[0]?.tests).toHaveLength(8);
   });

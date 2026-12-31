@@ -248,3 +248,9 @@ test('fingerprints that cannot be compared are not called different, and the rea
   );
   expect(facts({ t: { 0: 'b' } })).toContain('already failing on master with a different failure');
 });
+
+test('attempts of one run that fail in an outage are not flaky on this commit', () => {
+  const outage = { 0: 'a', 1: 'a', 2: 'a', 3: 'a', 4: 'a', 5: 'a' };
+  const found = judged([], current({}, { t: outage }, { t: outage }));
+  expect(found.verdict).toBe('new');
+});
