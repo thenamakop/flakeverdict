@@ -23,7 +23,7 @@ export default defineConfig({
         test: {
           name: 'bench',
           root: 'bench',
-          include: ['lib/**/*.test.mjs'],
+          include: ['lib/**/*.test.mjs', 'groups/**/*.test.mjs'],
           globalSetup: ['../packages/cli/test/build.ts'],
           testTimeout: 60_000,
         },
